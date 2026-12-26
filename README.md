@@ -14,7 +14,7 @@ and installable releases are still to come.
   and lets the owner take control back.
 - **Settings** manages networks, the server URL, device name and pairing.
 
-Both scoring modes will support an optional [Score14](https://github.com/smith3v/score14)
+A future extension could connect either mode to a [Score14](https://github.com/smith3v/score14)
 board. Its buttons and the touchscreen feed the same scoring logic. A phone
 can provide a hotspot but never has to relay an update.
 
@@ -28,10 +28,16 @@ flowchart TD
     P["Phone or laptop"] -.->|"Local setup page"| R
 ```
 
+## Project guide
+
+- [Implementation plan](docs/plan.md) defines v1 scope, dependencies and exit criteria.
+- [Hardware specification](hardware/README.md) records the board, battery and compatibility checks.
+- [Repository guide](AGENTS.md) covers development and verification.
+
 ## Design guide
 
 1. [Operation and firmware](docs/operation.md) covers controls, mode boundaries,
-   hardware bring-up and the order of implementation.
+   hardware bring-up and firmware boundaries.
 2. [Network setup](docs/connectivity.md) walks through home Wi-Fi, gym networks,
    phone hotspots and device registration.
 3. [Scoring and recovery](docs/synchronization.md) follows a point from either
