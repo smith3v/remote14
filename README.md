@@ -1,2 +1,44 @@
-# remote14
-Dedicated ESP32-S3 volleyball scoring remote for standalone use, Dash14 and Score14
+# Remote14
+
+Remote14 is a dedicated handheld volleyball scoring remote for the
+[Waveshare ESP32-S3-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.16).
+This repository contains design decisions and acceptance criteria. Firmware
+and installable releases are still to come.
+
+## Choose a mode
+
+- **Local** starts a Home vs Away counter at 0–0. No account, phone, network
+  or planned match is required. Local scores stay local.
+- **Dash14** controls an existing match directly over Wi-Fi. Plan it in
+  Telegram, then claim it on the remote. Telegram shows the confirmed score
+  and lets the owner take control back.
+- **Settings** manages networks, the server URL, device name and pairing.
+
+Both scoring modes will support an optional [Score14](https://github.com/smith3v/score14)
+board. Its buttons and the touchscreen feed the same scoring logic. A phone
+can provide a hotspot but never has to relay an update.
+
+```mermaid
+flowchart TD
+    T["Telegram"] <-->|"Plan and hand over control"| D["Dash14"]
+    D --> O["Stream overlay and game log"]
+    R["Remote14"] <-->|"HTTPS over Wi-Fi"| D
+    B["Score14"] -->|"BLE button events"| R
+    R -->|"BLE score snapshots"| B
+    P["Phone or laptop"] -.->|"Local setup page"| R
+```
+
+## Design guide
+
+1. [Operation and firmware](docs/operation.md) covers controls, mode boundaries,
+   hardware bring-up and the order of implementation.
+2. [Network setup](docs/connectivity.md) walks through home Wi-Fi, gym networks,
+   phone hotspots and device registration.
+3. [Scoring and recovery](docs/synchronization.md) follows a point from either
+   device to [Dash14](https://github.com/smith3v/dash14) and explains what
+   happens if a message, connection or device is lost.
+
+The product decisions apply across repositories. API paths, BLE message
+formats, gestures, timeouts and performance targets are proposals until
+validated. Dash14 owns the HTTP contract. Score14 owns the BLE contract.
+Voice assistants and other applications use separate firmware.
