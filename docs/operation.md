@@ -15,7 +15,7 @@ Always show **LOCAL**, **Home** and **Away** in text. Start a new counter
 at 0–0. Each team has increment and decrement controls with a floor of zero.
 Ask before clearing both scores. There are no sets, winners, team setup,
 match history or later server uploads. Joining Wi-Fi changes nothing.
-A linked board mirrors both totals and can submit button presses.
+A future linked board could mirror both totals and submit button presses.
 Leaving a counter must make clear that its totals will be discarded.
 
 ### Dash14 match
@@ -69,14 +69,6 @@ runtime measurement. No battery life or latency has been measured yet.
 
 ## Delivery sequence and checks
 
-| Stage | Exit check |
-| --- | --- |
-| Bench and Local | Boot without credentials. Verify Home/Away, one action per press, zero floor, cancel/reset and battery indication. |
-| Wi-Fi and setup | Add a hidden hotspot from the phone that will host it. Fail over from a portal and forget a temporary network after reboot. |
-| Dash14 v1 | Pair with a self-hosted instance, claim a planned game and complete a set. Verify stale bot controls fail and explicit disconnect restores them. |
-| Recovery before live use | Cut power after a lost response. Confirm one log entry per action, preserved order and safe takeover during an outage. |
-| Score14 v2 | Exercise both input directions in both modes. Lose BLE during Wi-Fi scans, reconnect and resolve manual divergence. |
-
-The v1 remote must work without the board. The future BLE adapter uses the
-same coordinator entry point as touch input. Keep any unrelated device
-experiments in independent firmware projects.
+Use the [implementation plan](plan.md) for scope, issue dependencies and
+milestone exit criteria. See the [hardware specification](../hardware/README.md)
+for the selected board, battery and checks before battery operation.
