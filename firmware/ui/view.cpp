@@ -39,25 +39,35 @@ constexpr Rect leave{16, 388, 138, 72}, lock{171, 388, 138, 72}, reset{326, 388,
 constexpr Rect back{20, 292, 214, 88}, confirm{246, 292, 214, 88};
 constexpr unsigned amber = 0xffc478;
 
-void set_total(lv_obj_t *obj, unsigned n)
-{
-    lv_obj_set_style_text_font(obj, n < 1000000 ? &lv_font_montserrat_48 : &lv_font_montserrat_24, 0);
-    lv_label_set_text_fmt(obj, "%u", n);
-}
-
-lv_obj_t *team(Rect rect, const char *name, unsigned color)
-{
-    auto *card = tile(rect, color);
-    label(card, name, night, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 20);
-    label(card, "+1", night, &lv_font_montserrat_24, LV_ALIGN_BOTTOM_MID, 0, -16);
-    return label(card, "", night, &lv_font_montserrat_48);
-}
-
 void control(Rect rect, const char *text, unsigned color = slate)
 {
     label(tile(rect, color), text, color == slate ? white : night, &lv_font_montserrat_24);
 }
 } // namespace
+
+View::ScoreControls View::team(Rect rect, Rect minus, const char *name, unsigned color, bool locked)
+{
+    auto *card = tile(rect, locked ? muted : color);
+    label(card, name, night, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 20);
+    auto *total = label(card, "", night, &lv_font_montserrat_48);
+    if (locked) return {total, nullptr, nullptr};
+
+    auto *hint = label(card, "", night, &lv_font_montserrat_24, LV_ALIGN_BOTTOM_MID, 0, -16);
+    auto *button = tile(minus, slate);
+    lv_obj_set_style_bg_color(button, lv_color_hex(0x18232e), LV_STATE_DISABLED);
+    auto *text = label(button, "-1", white, &lv_font_montserrat_24);
+    lv_obj_set_style_text_color(text, lv_color_hex(0x647688), LV_STATE_DISABLED);
+    return {total, hint, text};
+}
+
+void View::ScoreControls::update(unsigned score) const
+{
+    lv_label_set_text_fmt(total, "%u", score);
+    if (!hint) return;
+    lv_label_set_text_static(hint, score == max_score ? "MAX" : "+1");
+    lv_obj_set_state(minus, LV_STATE_DISABLED, score == 0);
+    lv_obj_set_state(lv_obj_get_parent(minus), LV_STATE_DISABLED, score == 0);
+}
 
 void View::start() { draw(); }
 
@@ -85,15 +95,14 @@ void View::draw()
             label(row, "Unavailable", muted, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
         }
     } else if (s.page == Page::Counter) {
-        home_ = team(home, "Home", s.locked ? muted : mint);
-        away_ = team(away, "Away", s.locked ? muted : amber);
-        scores();
+        home_ = team(home, minus_home, "Home", mint, s.locked);
+        away_ = team(away, minus_away, "Away", amber, s.locked);
+        home_.update(s.home);
+        away_.update(s.away);
         if (s.locked) {
             label(root, "Touch locked", white, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 310);
             control(lock, "Unlock", mint);
         } else {
-            control(minus_home, "-1");
-            control(minus_away, "-1");
             control(leave, "Exit");
             control(lock, "Lock");
             control(reset, "Reset");
@@ -109,13 +118,6 @@ void View::draw()
         control(back, "Cancel");
         control(confirm, exiting ? "Discard" : "Reset", amber);
     }
-}
-
-void View::scores()
-{
-    const auto s = snapshot();
-    set_total(home_, s.home);
-    set_total(away_, s.away);
 }
 
 void View::power(Power source, unsigned percent)
@@ -137,12 +139,17 @@ void View::network(bool available)
 void View::dispatch(Input input)
 {
     const auto before = snapshot();
+    const auto score = input.team == Team::Home ? before.home : before.away;
+    if ((input.action == Action::Add && score == max_score) ||
+        (input.action == Action::Subtract && score == 0)) return;
+
     // This view owns the queue and drains it after every logical input.
     if (!local_.post(input)) return;
     local_.drain(lv_tick_get());
     const auto after = snapshot();
     if (before.page != after.page || before.locked != after.locked) draw();
-    else if (before.home != after.home || before.away != after.away) scores();
+    else if (before.home != after.home) home_.update(after.home);
+    else if (before.away != after.away) away_.update(after.away);
 }
 
 void View::press(int x, int y)

@@ -89,6 +89,18 @@ void pointer(Uint32 type, int x, int y)
     event(e);
 }
 
+unsigned count_labels(lv_obj_t *obj, const char *text, bool disabled = false)
+{
+    if (lv_obj_check_type(obj, &lv_label_class))
+        return !std::strcmp(lv_label_get_text(obj), text) &&
+               lv_obj_has_state(obj, LV_STATE_DISABLED) == disabled;
+
+    unsigned count = 0;
+    for (unsigned i = 0; i < lv_obj_get_child_count(obj); ++i)
+        count += count_labels(lv_obj_get_child(obj, i), text, disabled);
+    return count;
+}
+
 void smoke()
 {
     render();
@@ -106,12 +118,15 @@ void smoke()
     tap(180, 180);
     check(0, 0);
     render();
+    auto *screen = lv_screen_active();
+    require(count_labels(screen, "-1", true) == 2, "Both corrections disabled at zero");
     flushed = 0;
     tap(110, 150);
     pointer(SDL_MOUSEBUTTONUP, 110, 150);
     check(1, 0);
     render();
     require(flushed && flushed < 480 * 480, "Partial pointer redraw");
+    require(count_labels(screen, "-1", true) == 1, "Independent correction controls");
     key(SDLK_RETURN);
     check(0, 0);
     SDL_Event repeat{};
@@ -135,6 +150,12 @@ void smoke()
     pointer(SDL_MOUSEBUTTONUP, 110, 200);
     check(0, 1);
     tap(100, 320);
+    key(SDLK_j);
+    key(SDLK_RETURN);
+    check(1, 1);
+    key(SDLK_RETURN);
+    check(1, 1);
+    tap(100, 320);
     tap(350, 320);
     check(0, 0);
     for (int i = 0; i < 50; ++i) {
@@ -142,26 +163,49 @@ void smoke()
         key(SDLK_a);
     }
     check(50, 50);
+    for (int i = 50; i < 99; ++i) tap(100, 160);
+    render();
+    check(99, 50);
+    require(count_labels(screen, "MAX") == 1 && count_labels(screen, "+1") == 1,
+            "Only Home is at the limit");
+    tap(100, 160);
+    key(SDLK_h);
+    check(99, 50);
+    key(SDLK_RETURN);
+    check(98, 50);
+    require(count_labels(screen, "+1") == 2, "Undo enables addition");
+    key(SDLK_h);
+    for (int i = 50; i < 100; ++i) key(SDLK_a);
+    render();
+    check(99, 99);
+    require(count_labels(screen, "MAX") == 2, "Both teams capped");
+    pointer(SDL_MOUSEBUTTONDOWN, 350, 110);
+    pointer(SDL_MOUSEBUTTONUP, 350, 200);
+    check(99, 98);
+    tap(100, 160);
+    key(SDLK_RETURN);
+    check(99, 99);
+    require(count_labels(screen, "MAX") == 2, "Undo restores the limit");
     key(SDLK_j);
     key(SDLK_s);
     key(SDLK_w);
-    check(49, 49);
+    check(98, 98);
     tap(240, 420);
     require(view.snapshot().locked, "Lock");
     tap(100, 160);
     key(SDLK_a);
     key(SDLK_r);
-    check(49, 49);
+    check(98, 98);
     key(SDLK_l);
     tap(390, 420);
     require(view.snapshot().page == Page::Reset, "Reset prompt");
     render();
     tap(100, 330);
-    check(49, 49);
+    check(98, 98);
     tap(80, 420);
     require(view.snapshot().page == Page::Leave, "Exit prompt");
     key(SDLK_ESCAPE);
-    check(49, 49);
+    check(98, 98);
     key(SDLK_r);
     key(SDLK_y);
     check(0, 0);

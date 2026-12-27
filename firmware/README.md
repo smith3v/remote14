@@ -119,14 +119,18 @@ build/sim/remote14_sim
 
 Click Local or press Return (KEY) to start. Tap Home or Away to add
 one. Swipe down at least 48 px inside a score or tap its minus control
-to subtract one. Movement beyond 12 px cancels a tap. These thresholds
-are provisional. The lock leaves only Unlock active on the touchscreen.
+to subtract one. Each score ranges from 0 to 99. At zero the minus
+control is disabled. At 99 the card shows MAX and ignores taps but
+still accepts downward swipes. Return reverses one successful +1 or −1,
+even after a blocked attempt at a limit. Movement beyond 12 px cancels
+a tap. These thresholds are provisional. The lock leaves only Unlock
+active on the touchscreen.
 
 | Key | Action |
 | --- | --- |
 | H / A | Add to Home / Away |
 | J / S | Subtract from Home / Away |
-| Return | Undo the last eligible increment while scoring |
+| Return | Undo the last successful score change once |
 | L | Lock or unlock |
 | R / X | Request reset / exit |
 | Escape / Y | Cancel / confirm the open dialog |
