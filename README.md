@@ -1,7 +1,7 @@
 # Remote14
 
 Remote14 is a dedicated handheld volleyball scoring remote for the
-[Waveshare ESP32-S3-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.16).
+[Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16).
 This repository contains design decisions and acceptance criteria. Firmware
 and installable releases are still to come.
 

@@ -9,26 +9,39 @@ on the purchased units.** Start development over USB-C with the cell disconnecte
 
 ## Target board
 
-[Waveshare ESP32-S3-Touch-AMOLED-2.16-EN](https://www.amazon.nl/dp/B0HC6QDQDN)
-is the expected battery-free variant (SKU 33970, ASIN B0HC6QDQDN). Check
-the label on arrival. SKU 33969 is the battery bundle. The similarly named
-ESP32-C6 is a different target.
+[Waveshare ESP32-C6-Touch-AMOLED-2.16-EN](https://www.amazon.nl/dp/B0GV4GJBS4)
+is the expected battery-free version (ASIN B0GV4GJBS4). Confirm the label,
+PCB revision and detected chip before flashing. Stop on a mismatch.
 
 | Component | Manufacturer specification | Relevance to Remote14 |
 | --- | --- | --- |
-| MCU | ESP32-S3R8, dual core, up to 240 MHz | Build for ESP32-S3 |
-| Memory | 8 MB PSRAM, 16 MB NOR flash | Budget display buffers separately from OTA slots, settings and the journal |
+| MCU | ESP32-C6, one 160 MHz RISC-V application core | ESP-IDF target `esp32c6` |
+| Memory | 512 KiB HP SRAM, 16 KiB LP SRAM, no PSRAM, 16 MB NOR flash | Budget display buffers separately from OTA slots, settings and the journal |
 | Display | 2.16-inch 480 × 480 AMOLED, CO5300 over QSPI | Check rotation and clipping on the square display |
 | Touch | CST9220, I²C with interrupt and reset | Verify coordinates against the selected display rotation |
-| Controls | GPIO18 user button, PWR and BOOT | Keep boot and recovery available. Validate PWR behavior before assigning gestures |
+| Controls | KEY user button, PWR and BOOT | Keep boot and recovery available. Validate PWR behavior before assigning gestures |
 | Power | AXP2101, USB-C and two-pin MX1.25 for a 3.7 V cell | Read power status and confirm the charge configuration |
-| Radio | 2.4 GHz Wi-Fi 802.11 b/g/n, Bluetooth LE 5 | Use 2.4 GHz for hotspots. BLE is outside v1 |
+| Radio | 2.4 GHz Wi-Fi 6, Bluetooth LE 5 | Use 2.4 GHz for hotspots. BLE is outside v1 |
 | Other peripherals | RTC, six-axis IMU, microSD slot, dual microphones and audio codec | No SD card or microphone required for scoring |
 
-Use the [manufacturer's pin map](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.16)
-and [schematic](https://files.waveshare.com/wiki/ESP32-S3-Touch-AMOLED-2.16/ESP32-S3-Touch-AMOLED-2.16-Schematic.pdf)
+Use the [manufacturer's pin map](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16)
+and [schematic](https://files.waveshare.com/wiki/ESP32-C6-Touch-AMOLED-2.16/ESP32-C6-Touch-AMOLED-2.16-Schematic.pdf)
 for the actual PCB revision. Touch, power management and other peripherals
-share I²C. Keep bus ownership in the board support layer.
+share I²C on GPIO7 (SCL) and GPIO8 (SDA). Touch uses GPIO5 for interrupt
+and GPIO11 for reset. The display uses GPIO15 for CS, GPIO0 for clock
+and GPIO1–4 for D0–D3. Check the PMIC display power sequence and KEY
+wiring against the received revision. Keep pin assignments, shared bus
+ownership and recovery controls in the board support layer.
+
+## Display memory
+
+A 480 × 480 RGB565 frame costs 460,800 bytes (450 KiB). The HP SRAM
+figure includes memory needed by the system and application. Use LVGL
+partial rendering. Start with two 480 × 32 RGB565 strips (60 KiB total).
+This estimate excludes alignment, DMA descriptors and any conversion
+buffers. Verify the panel transfer format, buffer lifetime through DMA
+completion and available contiguous heap on the board. Adjust strip size
+or count using [#24](https://github.com/smith3v/remote14/issues/24).
 
 ## Selected battery
 
@@ -45,10 +58,8 @@ dimension drawing. They are not bench results or guaranteed charging limits.
 | Connector | Seller describes a 1.25 mm pitch two-pin JST plug |
 | Leads | Seller identifies red as positive and black as negative |
 
-The [SpotPear discussion](https://spotpear.com/ESP32-S3-2.16-inch-AMOLED-Display-Capacitive-TouchScreen/forum-answer/14929.html)
-suggests 103030 at 30 × 30 × 10 mm. This is a community reference, not a
-Waveshare clearance drawing. Allow for the extra millimetre, wire exit,
-protection circuit and insulating sheet. The listing also contains a
+The C6 enclosure clearance is unverified. Account for the protection
+circuit, insulation and wire exit. The listing also contains a
 conflicting 230 mAh text entry. Its photo and 3.7 Wh rating support the
 1000 mAh identification. Verify the received label and cell specifications.
 
@@ -61,9 +72,10 @@ conflicting 230 mAh text entry. Its photo and 3.7 Wh rating support the
    compatibility. Verify polarity against the PCB markings and schematic
    using a suitable meter without bridging contacts. Never rely on wire
    color alone. Do not force a plug or connect an uncertain pack.
-3. Check clearance without compressing the pouch or pinching leads. Install
-   the PC insulating sheet between PCB and battery as shown in the
-   [Waveshare assembly guide](https://docs.waveshare.com/ESP32-S3-Touch-AMOLED-2.16/Instructions-For-Use).
+3. Check clearance without compressing the pouch or pinching leads. Verify
+   insulation between the cell and PCB. Check the supplied hardware and
+   [C6 drawings](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16/Resources-And-Documents)
+   before assembly.
 4. Confirm the cell's permitted charge current and voltage against the
    AXP2101 configuration before charging. A discharge rating is not a
    charging specification. Stay on USB with the cell disconnected if any

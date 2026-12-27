@@ -36,6 +36,18 @@ issues, pull requests and GitHub reviews. Prefer small, focused commits.
   release artifacts separately. Check image sizes, OTA slots, settings,
   journal compatibility and rollback when changing the flash layout.
 
+## ESP32-C6 constraints
+
+- Build the device image for `esp32c6` with the ESP-IDF RISC-V toolchain.
+  Verify wiring against the [C6 hardware specification](hardware/README.md).
+  Keep host, optional emulator and device artifacts separate.
+- Assume no PSRAM. Use partial LVGL rendering and bounded queues. Account
+  for DMA and network allocations. Avoid full-screen buffers. Report size
+  changes and compare heap and stack headroom on device using
+  [#24](https://github.com/smith3v/remote14/issues/24) when changing memory-intensive paths.
+- Keep CI host tests, SDL scenarios and the C6 cross-build independent
+  of QEMU. Never treat another chip's boot as C6 evidence.
+
 ## Verification
 
 - Follow the pinned build and test commands once established in

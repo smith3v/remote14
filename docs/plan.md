@@ -9,14 +9,14 @@ explain the behavior. A milestone is complete when its checks have evidence.
 
 [Tracking epic #1](https://github.com/smith3v/remote14/issues/1) · [Hardware and battery checks](../hardware/README.md)
 
-**First deliverable:** a flashable ESP32-S3 build of the Local counter before
+**First deliverable:** a flashable ESP32-C6 build of the Local counter before
 the board arrives. Use the same scoring core and LVGL screens on the Mac
 and on the device. Only the adapters change. Keep test images and the board
 artifact clearly separated.
 
 ### v0.1 · Before the board arrives
 
-1. [#4](https://github.com/smith3v/remote14/issues/4) Pin ESP-IDF, the ESP32-S3 toolchain and LVGL. Document Apple
+1. [#4](https://github.com/smith3v/remote14/issues/4) Pin ESP-IDF, the RISC-V toolchain for `esp32c6` and LVGL. Document Apple
    Silicon setup. Build a minimal target from a clean checkout and run native
    tests in CI. Reserve flash for two OTA images, settings and a journal.
 2. Start [#7](https://github.com/smith3v/remote14/issues/7) and [#21](https://github.com/smith3v/remote14/issues/21) in parallel. Exercise the C++ coordinator
@@ -29,35 +29,41 @@ artifact clearly separated.
    0–0. Exercise independent scoring, correction, zero floor, rapid input,
    lock, exit warning and reset cancellation. One gesture produces one
    action. Local never creates sets, match history or pending uploads.
-4. [#22](https://github.com/smith3v/remote14/issues/22) In a separate ESP-IDF test build, boot the shared core under
-   Espressif QEMU and assert a scripted score sequence over serial. Run
-   this alongside UI development. Record any emulator limitation and its
-   reproduction steps without delaying the board build.
+4. [#24](https://github.com/smith3v/remote14/issues/24) Start the SRAM budget after #4. Use partial rendering without
+   PSRAM, record static memory use and integrate heap and stack diagnostics
+   into #23. Defer runtime measurements to #5.
 5. [#23](https://github.com/smith3v/remote14/issues/23) Cross-compile the actual Waveshare target with CO5300,
    CST9220, GPIO and AXP2101 adapters. Support USB-only startup with no
    cell, SD card, Wi-Fi or pairing. Show unavailable battery data honestly.
 
+**Optional investigation** [#22](https://github.com/smith3v/remote14/issues/22) Check whether the pinned Espressif QEMU
+supports an ESP32-C6 machine before attempting a separate boot test.
+Neither the investigation nor its outcome blocks the board build or USB checks.
+
 **Done when** host tests and simulator scenarios pass and CI produces a
 board-specific bundle from the same commit. Include all required images,
 generated flash arguments, checksums and instructions for flashing,
-serial monitoring and recovery. Keep binaries out of Git. Attach the QEMU
-result or documented limitation. Mark the candidate **hardware unverified**.
+serial monitoring and recovery. Keep binaries out of Git. Include the memory report. Mark the candidate **hardware unverified**.
 
 | Environment | Evidence it provides | Limits |
 | --- | --- | --- |
 | Native C++ tests | State transitions and deterministic failure cases | No rendering or device timing |
 | [LVGL with SDL](https://github.com/lvgl/lvgl/blob/master/docs/src/integration/pc/macos.mdx) | Shared UI, hit targets, navigation and gesture handling | Pointer input approximates touch |
-| [Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/tools/qemu.html) | Xtensa code, ESP-IDF startup and serial assertions | [No Wi-Fi or I²C](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md). The optional virtual framebuffer differs from the panel |
-| ESP32-S3 cross-build | Target code links and fits the partition layout | Only hardware establishes actual operation |
+| [Espressif QEMU](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) (optional) | Startup and serial assertions only if C6 support is verified | A different RISC-V machine cannot validate C6 firmware |
+| ESP32-C6 cross-build | Target code links and fits the partition layout | Only hardware establishes actual operation |
 
 ### v0.2 · First session with the board, over USB-C
 
 [#5](https://github.com/smith3v/remote14/issues/5) Leave the battery disconnected. Verify the board revision and
 USB data cable. Flash the exact v0.1 candidate, capture boot output and
 confirm access to recovery mode. Replay the Mac scenarios. Check display
-orientation, all touch corners, GPIO18 debounce, power button behavior,
+orientation, all touch corners, KEY debounce, power button behavior,
 wake, lock, accidental taps and readable USB-only status. Power cycle
 and verify a fresh Local counter starts at 0–0 without provisioning.
+
+Record the #24 memory baseline after boot and repeated Local scenarios.
+Repeat these measurements during setup, HTTPS reconnects and OTA as those
+features land. Keep these later workloads out of the USB milestone.
 
 **Done when** the Local flow works on the physical board over USB and
 the tested commit, hardware revision, power source and results are recorded.

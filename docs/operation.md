@@ -44,7 +44,7 @@ current even while the stream is behind.
 | --- | --- |
 | Tap a team's score | Add one point to that team |
 | Swipe down within a team | Subtract one point, without also firing a tap |
-| GPIO18 | Undo the last eligible point in the current set |
+| User button (KEY) | Undo the last eligible point in the current set |
 | Swipe up | Open actions appropriate to the current mode |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
