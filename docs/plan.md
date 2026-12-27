@@ -26,9 +26,10 @@ artifact clearly separated.
 3. [#8](https://github.com/smith3v/remote14/issues/8) Connect the shared screens to the coordinator. Show Local,
    Dash14 and Settings with unavailable actions visibly disabled. From a
    fresh start, select Local without setup. Show LOCAL, Home and Away at
-   0–0. Exercise independent scoring, correction, zero floor, rapid input,
-   lock, exit warning and reset cancellation. One gesture produces one
-   action. Local never creates sets, match history or pending uploads.
+   0–0. Exercise independent scoring within 0–99, correction, one-step
+   undo of additions and subtractions, rapid input, lock, exit warning
+   and reset cancellation. One gesture produces one action. Local never
+   creates sets, match history or pending uploads.
 4. [#24](https://github.com/smith3v/remote14/issues/24) Start the SRAM budget after #4. Use partial rendering without
    PSRAM, record static memory use and integrate heap and stack diagnostics
    into #23. Defer runtime measurements to #5.

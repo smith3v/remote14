@@ -1,5 +1,4 @@
 #include "local.hpp"
-#include <limits>
 
 namespace remote14 {
 bool Local::post(Input input)
@@ -47,18 +46,18 @@ bool Local::apply(Input input)
     auto &total = input.team == Team::Home ? s.home : s.away;
     switch (action) {
     case Action::Add:
-        if (total == std::numeric_limits<unsigned>::max()) return false;
+        if (total >= max_score) return false;
+        s.undo = Undo{input.team, total};
         ++total;
-        s.undo = input.team;
-        return true;
-    case Action::Undo:
-        if (!s.undo) return false;
-        --(*s.undo == Team::Home ? s.home : s.away);
-        s.undo.reset();
         return true;
     case Action::Subtract:
         if (!total) return false;
+        s.undo = Undo{input.team, total};
         --total;
+        return true;
+    case Action::Undo:
+        if (!s.undo) return false;
+        (s.undo->team == Team::Home ? s.home : s.away) = s.undo->previous;
         s.undo.reset();
         return true;
     case Action::Reset:
