@@ -20,6 +20,8 @@ make help
 
 ### Native tests and simulator
 
+For the simulator, install Node.js once with `brew install node`.
+
 ```sh
 make setup
 make test
@@ -120,14 +122,18 @@ Run `make sim` after [host setup](#native-tests-and-simulator).
 
 Click Local or press Return (KEY) to start. Tap Home or Away to add
 one. Swipe down at least 48 px inside a score or tap its minus control
-to subtract one. Movement beyond 12 px cancels a tap. These thresholds
-are provisional. The lock leaves only Unlock active on the touchscreen.
+to subtract one. Each score ranges from 0 to 99. At zero the minus
+control is disabled. At 99 the card shows MAX and ignores taps but
+still accepts downward swipes. Return reverses one successful +1 or −1,
+even after a blocked attempt at a limit. Movement beyond 12 px cancels
+a tap. These thresholds are provisional. The lock leaves only Unlock
+active on the touchscreen.
 
 | Key | Action |
 | --- | --- |
 | H / A | Add to Home / Away |
 | J / S | Subtract from Home / Away |
-| Return | Undo the last eligible increment while scoring |
+| Return | Undo the last successful score change once |
 | L | Lock or unlock |
 | R / X | Request reset / exit |
 | Escape / Y | Cancel / confirm the open dialog |
@@ -141,6 +147,13 @@ The SDL adapter sends pointer coordinates and logical buttons to the
 shared view. It copies partial RGB565 updates from one 480 × 32 strip
 to a host texture. The hidden SDL test uses the dummy video driver
 and checks partial redraws. Host memory use cannot validate the C6 budget.
+
+The simulator needs Node.js (`brew install node` on macOS). CMake downloads
+the checksum-pinned LVGL font converter into the build directory. It
+rasterizes just digits 0–9 from the LVGL submodule’s Montserrat Bold
+at 130 px and 4 bits per pixel. See the [font license](ui/Montserrat-OFL.txt).
+The SDL test checks both cards for clipping and overlap from 0 to 99.
+Native tests with the simulator disabled need no Node.js or converter.
 
 GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
 CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure

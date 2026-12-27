@@ -29,7 +29,13 @@ public:
 
 private:
     void draw();
-    void scores();
+    struct ScoreControls {
+        lv_obj_t *total;
+        lv_obj_t *hint;
+        lv_obj_t *minus;
+        void update(unsigned score) const;
+    };
+    static ScoreControls team(Rect card, Rect minus, const char *name, unsigned color, bool locked);
     void dispatch(Input input);
     Local local_;
     Power power_ = Power::Unknown;
@@ -38,8 +44,8 @@ private:
     bool network_ = false;
     lv_obj_t *status_ = nullptr;
     lv_obj_t *wifi_ = nullptr;
-    lv_obj_t *home_ = nullptr;
-    lv_obj_t *away_ = nullptr;
+    ScoreControls home_{};
+    ScoreControls away_{};
     bool pressed_ = false;
     int x_ = 0, y_ = 0;
 };
