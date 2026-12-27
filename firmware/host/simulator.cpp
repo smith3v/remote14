@@ -43,10 +43,19 @@ void key(SDL_Keycode code)
 {
     switch (code) {
     case SDLK_RETURN: view.button(Button::Key); break;
+    case SDLK_h: view.button(Button::Home); break;
+    case SDLK_a: view.button(Button::Away); break;
+    case SDLK_j: view.button(Button::MinusHome); break;
+    case SDLK_s: view.button(Button::MinusAway); break;
+    case SDLK_r: view.button(Button::Reset); break;
+    case SDLK_x: view.button(Button::Leave); break;
+    case SDLK_ESCAPE: view.button(Button::Cancel); break;
+    case SDLK_y: view.button(Button::Confirm); break;
+    case SDLK_w: view.network(true); break;
     case SDLK_l: view.button(Button::Power); break;
     case SDLK_1: view.power(Power::Usb); break;
     case SDLK_2: view.power(Power::Unknown); break;
-    case SDLK_3: view.power(Power::Battery); break;
+    case SDLK_3: view.power(Power::Battery, 72); break;
     case SDLK_SPACE: paused = !paused; break;
     case SDLK_PERIOD: if (paused) lv_tick_inc(100); break;
     }
@@ -84,13 +93,81 @@ void smoke()
 {
     render();
     require(flushed >= 480 * 480, "Initial frame");
-    flushed = 0;
-    pointer(SDL_MOUSEBUTTONDOWN, 180, 180);
-    pointer(SDL_MOUSEBUTTONUP, 180, 180);
+    auto tap = [](int x, int y) {
+        pointer(SDL_MOUSEBUTTONDOWN, x, y);
+        pointer(SDL_MOUSEBUTTONUP, x, y);
+    };
+    auto check = [](unsigned home, unsigned away) {
+        auto s = view.snapshot();
+        require(s.page == Page::Counter && s.home == home && s.away == away, "Local totals");
+    };
+    tap(140, 300);
+    require(view.snapshot().page == Page::Menu, "Disabled mode");
+    tap(180, 180);
+    check(0, 0);
     render();
-    require(view.selected() && flushed && flushed < 480 * 480, "Partial pointer redraw");
+    flushed = 0;
+    tap(110, 150);
+    pointer(SDL_MOUSEBUTTONUP, 110, 150);
+    check(1, 0);
+    render();
+    require(flushed && flushed < 480 * 480, "Partial pointer redraw");
     key(SDLK_RETURN);
-    require(!view.selected(), "KEY");
+    check(0, 0);
+    SDL_Event repeat{};
+    repeat.type = SDL_KEYDOWN;
+    repeat.key.keysym.sym = SDLK_h;
+    event(repeat);
+    repeat.key.repeat = 1;
+    event(repeat);
+    key(SDLK_a);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    view.move(110, 170);
+    pointer(SDL_MOUSEBUTTONUP, 110, 110);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    pointer(SDL_MOUSEBUTTONUP, 360, 110);
+    check(1, 1);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    pointer(SDL_MOUSEBUTTONUP, 110, 200);
+    check(0, 1);
+    tap(100, 320);
+    tap(350, 320);
+    check(0, 0);
+    for (int i = 0; i < 50; ++i) {
+        tap(100, 160);
+        key(SDLK_a);
+    }
+    check(50, 50);
+    key(SDLK_j);
+    key(SDLK_s);
+    key(SDLK_w);
+    check(49, 49);
+    tap(240, 420);
+    require(view.snapshot().locked, "Lock");
+    tap(100, 160);
+    key(SDLK_a);
+    key(SDLK_r);
+    check(49, 49);
+    key(SDLK_l);
+    tap(390, 420);
+    require(view.snapshot().page == Page::Reset, "Reset prompt");
+    render();
+    tap(100, 330);
+    check(49, 49);
+    tap(80, 420);
+    require(view.snapshot().page == Page::Leave, "Exit prompt");
+    key(SDLK_ESCAPE);
+    check(49, 49);
+    key(SDLK_r);
+    key(SDLK_y);
+    check(0, 0);
+    key(SDLK_h);
+    key(SDLK_x);
+    tap(330, 330);
+    require(view.snapshot().page == Page::Menu, "Exit");
+    key(SDLK_RETURN);
+    check(0, 0);
+    render();
     key(SDLK_SPACE);
     const auto now = lv_tick_get();
     key(SDLK_PERIOD);

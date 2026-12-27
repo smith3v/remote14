@@ -117,7 +117,21 @@ ctest --test-dir build/sim --output-on-failure
 build/sim/remote14_sim
 ```
 
-Click Local or press Return (KEY) to toggle the synthetic selection.
+Click Local or press Return (KEY) to start. Tap Home or Away to add
+one. Swipe down at least 48 px inside a score or tap its minus control
+to subtract one. Movement beyond 12 px cancels a tap. These thresholds
+are provisional. The lock leaves only Unlock active on the touchscreen.
+
+| Key | Action |
+| --- | --- |
+| H / A | Add to Home / Away |
+| J / S | Subtract from Home / Away |
+| Return | Undo the last eligible increment while scoring |
+| L | Lock or unlock |
+| R / X | Request reset / exit |
+| Escape / Y | Cancel / confirm the open dialog |
+| W | Simulate Wi-Fi becoming available without leaving Local |
+
 Keys 1, 2 and 3 simulate USB only, unknown power and a 72% battery.
 Space pauses or resumes the LVGL clock. Period advances it by 100 ms
 while paused. Input and redraws stay active. Close the window to quit.

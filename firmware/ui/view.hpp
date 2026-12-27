@@ -1,11 +1,11 @@
 #pragma once
 
+#include "local.hpp"
 #include <lvgl.h>
-#include <cstdint>
 
 namespace remote14 {
 enum class Power { Usb, Unknown, Battery };
-enum class Button { Key, Power };
+enum class Button { Key, Power, Home, Away, MinusHome, MinusAway, Reset, Leave, Cancel, Confirm };
 
 struct Rect {
     int x, y, w, h;
@@ -18,19 +18,29 @@ struct Rect {
 class View {
 public:
     void start();
-    void power(Power source);
+    void power(Power source, unsigned percent = 0);
+    void network(bool available);
     void press(int x, int y);
     void move(int x, int y);
     void release(int x, int y);
     void cancel() { pressed_ = false; }
     void button(Button button);
-    bool selected() const { return selected_; }
+    Snapshot snapshot() const { return local_.snapshot(); }
 
 private:
-    void select();
+    void draw();
+    void scores();
+    void dispatch(Input input);
+    Local local_;
+    Power power_ = Power::Unknown;
+    unsigned percent_ = 0;
+    bool dragged_ = false;
+    bool network_ = false;
     lv_obj_t *status_ = nullptr;
-    lv_obj_t *title_ = nullptr;
+    lv_obj_t *wifi_ = nullptr;
+    lv_obj_t *home_ = nullptr;
+    lv_obj_t *away_ = nullptr;
     bool pressed_ = false;
-    bool selected_ = false;
+    int x_ = 0, y_ = 0;
 };
 } // namespace remote14
