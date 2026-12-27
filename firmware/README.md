@@ -128,3 +128,38 @@ reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
 last known good build with the same layout, then reconnect without BOOT.
 A full flash rewrites OTA selection. Do not erase storage or use this
 procedure on provisioned hardware with pending work.
+
+## Local scoring core
+
+After configuring the host build, run just the deterministic coordinator
+tests with `cmake --build build/host --target local_test && build/host/local_test`.
+This target neither builds nor links LVGL. The event loop posts commands
+in order and drains them before rendering. A full queue rejects the new
+command. The caller must handle rejection. The injected millisecond clock
+timestamps accepted changes without imposing a scoring delay.
+
+## Mac simulator
+
+From `firmware/` in a native Apple Silicon shell run
+
+```sh
+brew install sdl2
+cmake -S host -B build/sim -DREMOTE14_SIM=ON
+cmake --build build/sim --parallel
+ctest --test-dir build/sim --output-on-failure
+build/sim/remote14_sim
+```
+
+Click Local or press Return (KEY) to toggle the synthetic selection.
+Keys 1, 2 and 3 simulate USB only, unknown power and a 72% battery.
+Space pauses or resumes the LVGL clock. Period advances it by 100 ms
+while paused. Input and redraws stay active. Close the window to quit.
+
+The SDL adapter sends pointer coordinates and logical buttons to the
+shared view. It copies partial RGB565 updates from one 480 × 32 strip
+to a host texture. The hidden SDL test uses the dummy video driver
+and checks partial redraws. Host memory use cannot validate the C6 budget.
+
+GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
+CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure
+with `-DREMOTE14_SIM=OFF` for the standalone native tests.

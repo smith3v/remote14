@@ -12,11 +12,17 @@ Never attach it to a new match or mix it with Local.
 ### Local counter
 
 Always show **LOCAL**, **Home** and **Away** in text. Start a new counter
-at 0–0. Each team has increment and decrement controls with a floor of zero.
+at 0–0. Each team scores independently from 0 to 99. Disable subtraction
+at 0 and addition at 99. A downward swipe still subtracts at 99.
 Ask before clearing both scores. There are no sets, winners, team setup,
 match history or later server uploads. Joining Wi-Fi changes nothing.
 A future linked board could mirror both totals and submit button presses.
 Leaving a counter must make clear that its totals will be discarded.
+
+Local Undo restores the previous score of the last team whose total
+changed, once. It reverses either +1 or −1. A second Undo does nothing.
+Locking, canceling a dialog and attempts to exceed either limit preserve
+Undo. Confirming reset or exit clears it.
 
 ### Dash14 match
 
@@ -44,7 +50,7 @@ current even while the stream is behind.
 | --- | --- |
 | Tap a team's score | Add one point to that team |
 | Swipe down within a team | Subtract one point, without also firing a tap |
-| User button (KEY) | Undo the last eligible point in the current set |
+| User button (KEY) | Undo the latest Local score change or the last eligible point in a Dash14 set |
 | Swipe up | Open actions appropriate to the current mode |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
