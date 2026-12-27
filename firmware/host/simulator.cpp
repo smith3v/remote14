@@ -101,6 +101,35 @@ unsigned count_labels(lv_obj_t *obj, const char *text, bool disabled = false)
     return count;
 }
 
+void check_score_layout()
+{
+    auto *screen = lv_screen_active();
+    for (unsigned score = 0; score <= max_score; ++score) {
+        if (score) {
+            key(SDLK_h);
+            key(SDLK_a);
+        }
+        render();
+        char expected[4];
+        std::snprintf(expected, sizeof expected, "%u", score);
+        unsigned checked = 0;
+        for (unsigned i = 0; i < lv_obj_get_child_count(screen); ++i) {
+            auto *card = lv_obj_get_child(screen, i);
+            if (!count_labels(card, expected)) continue;
+            auto *name = lv_obj_get_child(card, 0);
+            auto *total = lv_obj_get_child(card, 1);
+            auto *hint = lv_obj_get_child(card, 2);
+            require(name && total && hint && count_labels(total, expected), "Score labels");
+            require(lv_obj_get_height(total) >= 100 &&
+                    lv_obj_get_x(total) >= 10 && lv_obj_get_x2(total) <= lv_obj_get_width(card) - 10 &&
+                    lv_obj_get_y2(name) < lv_obj_get_y(total) &&
+                    lv_obj_get_y2(total) < lv_obj_get_y(hint), "Score size and clearance");
+            ++checked;
+        }
+        require(checked == 2, "Both scores visible");
+    }
+}
+
 void smoke()
 {
     render();
@@ -249,6 +278,7 @@ int main(int argc, char **argv)
     view.power(Power::Usb);
     if (test) {
         smoke();
+        check_score_layout();
     } else {
         auto last = SDL_GetTicks();
         bool running = true;

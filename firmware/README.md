@@ -145,6 +145,13 @@ shared view. It copies partial RGB565 updates from one 480 × 32 strip
 to a host texture. The hidden SDL test uses the dummy video driver
 and checks partial redraws. Host memory use cannot validate the C6 budget.
 
+The simulator needs Node.js (`brew install node` on macOS). CMake downloads
+the checksum-pinned LVGL font converter into the build directory. It
+rasterizes just digits 0–9 from the LVGL submodule’s Montserrat Bold
+at 140 px and 4 bits per pixel. See the [font license](ui/Montserrat-OFL.txt).
+The SDL test checks both cards for clipping and overlap from 0 to 99.
+Native tests with the simulator disabled need no Node.js or converter.
+
 GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
 CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure
 with `-DREMOTE14_SIM=OFF` for the standalone native tests.

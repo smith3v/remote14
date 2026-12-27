@@ -1,6 +1,8 @@
 #include "view.hpp"
 #include <cstdlib>
 
+extern "C" { LV_FONT_DECLARE(remote14_score) }
+
 namespace remote14 {
 namespace {
 constexpr unsigned night = 0x101923, mint = 0x64ecc3, white = 0xf3f7fa;
@@ -48,11 +50,11 @@ void control(Rect rect, const char *text, unsigned color = slate)
 View::ScoreControls View::team(Rect rect, Rect minus, const char *name, unsigned color, bool locked)
 {
     auto *card = tile(rect, locked ? muted : color);
-    label(card, name, night, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 20);
-    auto *total = label(card, "", night, &lv_font_montserrat_48);
+    label(card, name, night, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 9);
+    auto *total = label(card, "", night, &remote14_score);
     if (locked) return {total, nullptr, nullptr};
 
-    auto *hint = label(card, "", night, &lv_font_montserrat_24, LV_ALIGN_BOTTOM_MID, 0, -16);
+    auto *hint = label(card, "", night, &lv_font_montserrat_24, LV_ALIGN_BOTTOM_MID, 0, -8);
     auto *button = tile(minus, slate);
     lv_obj_set_style_bg_color(button, lv_color_hex(0x18232e), LV_STATE_DISABLED);
     auto *text = label(button, "-1", white, &lv_font_montserrat_24);
