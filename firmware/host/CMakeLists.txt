@@ -1,0 +1,10 @@
+cmake_minimum_required(VERSION 3.16)
+project(remote14_host LANGUAGES C CXX)
+enable_testing()
+
+set(LV_CONF_SKIP ON)
+add_subdirectory(../vendor/lvgl lvgl EXCLUDE_FROM_ALL)
+add_executable(lvgl_smoke smoke.cpp)
+target_compile_features(lvgl_smoke PRIVATE cxx_std_17)
+target_link_libraries(lvgl_smoke PRIVATE lvgl::lvgl)
+add_test(NAME lvgl_smoke COMMAND lvgl_smoke)

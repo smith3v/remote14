@@ -1,0 +1,8 @@
+# Name,    Type, SubType, Offset,   Size,     Flags
+nvs,       data, nvs,     0x9000,   0x5000,
+otadata,   data, ota,     0xe000,   0x2000,
+ota_0,     app,  ota_0,   0x10000,  0x700000,
+ota_1,     app,  ota_1,   0x710000, 0x700000,
+nvs_keys,  data, nvs_keys,0xe10000, 0x1000,   encrypted
+settings,  data, nvs,     0xe11000, 0xf000,
+journal,   data, 0x40,    0xe20000, 0x1e0000, encrypted
