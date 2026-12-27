@@ -7,38 +7,82 @@ explain the behavior. A milestone is complete when its checks have evidence.
 
 ## 1. Standalone handheld (v0.1–v0.2)
 
-[Tracking epic #1](https://github.com/smith3v/remote14/issues/1)
+[Tracking epic #1](https://github.com/smith3v/remote14/issues/1) · [Hardware and battery checks](../hardware/README.md)
 
-### v0.1 · Hardware and build
+**First deliverable:** a flashable ESP32-S3 build of the Local counter before
+the board arrives. Use the same scoring core and LVGL screens on the Mac
+and on the device. Only the adapters change. Keep test images and the board
+artifact clearly separated.
 
-1. [#4](https://github.com/smith3v/remote14/issues/4) Pin ESP-IDF, build for ESP32-S3 and run host tests on a Mac
-   and in CI. Reserve flash space for two OTA images, settings and a journal.
-2. [#5](https://github.com/smith3v/remote14/issues/5) Bring up LVGL over USB. Check display rotation, touch mapping,
-   debounce, wake and recovery buttons on the [target board](../hardware/README.md).
-3. [#6](https://github.com/smith3v/remote14/issues/6) Check the separate cell against the hardware specification
-   before connecting it. Verify battery status, unplugging and power cycling.
+### v0.1 · Before the board arrives
 
-**Done when** a clean checkout builds, host tests run and the actual device
-passes input, display and power checks. Start the scoring core in parallel
-with hardware bring-up.
+1. [#4](https://github.com/smith3v/remote14/issues/4) Pin ESP-IDF, the ESP32-S3 toolchain and LVGL. Document Apple
+   Silicon setup. Build a minimal target from a clean checkout and run native
+   tests in CI. Reserve flash for two OTA images, settings and a journal.
+2. Start [#7](https://github.com/smith3v/remote14/issues/7) and [#21](https://github.com/smith3v/remote14/issues/21) in parallel. Exercise the C++ coordinator
+   on the host without ESP-IDF or a display. Run LVGL in a 480 × 480 SDL
+   window with mouse, keyboard, simulated time and fake power readings.
+   Begin integrating the real board adapters for [#23](https://github.com/smith3v/remote14/issues/23) in parallel.
+3. [#8](https://github.com/smith3v/remote14/issues/8) Connect the shared screens to the coordinator. Show Local,
+   Dash14 and Settings with unavailable actions visibly disabled. From a
+   fresh start, select Local without setup. Show LOCAL, Home and Away at
+   0–0. Exercise independent scoring, correction, zero floor, rapid input,
+   lock, exit warning and reset cancellation. One gesture produces one
+   action. Local never creates sets, match history or pending uploads.
+4. [#22](https://github.com/smith3v/remote14/issues/22) In a separate ESP-IDF test build, boot the shared core under
+   Espressif QEMU and assert a scripted score sequence over serial. Run
+   this alongside UI development. Record any emulator limitation and its
+   reproduction steps without delaying the board build.
+5. [#23](https://github.com/smith3v/remote14/issues/23) Cross-compile the actual Waveshare target with CO5300,
+   CST9220, GPIO and AXP2101 adapters. Support USB-only startup with no
+   cell, SD card, Wi-Fi or pairing. Show unavailable battery data honestly.
 
-### v0.2 · Local counter
+**Done when** host tests and simulator scenarios pass and CI produces a
+board-specific bundle from the same commit. Include all required images,
+generated flash arguments, checksums and instructions for flashing,
+serial monitoring and recovery. Keep binaries out of Git. Attach the QEMU
+result or documented limitation. Mark the candidate **hardware unverified**.
 
-1. [#7](https://github.com/smith3v/remote14/issues/7) Implement an I/O-independent counter with ordered actions,
-   independent totals, a zero floor and confirmed reset.
-2. [#8](https://github.com/smith3v/remote14/issues/8) Offer Local, Dash14 and Settings. Make Local usable immediately
-   from a clean boot. Show LOCAL, Home and Away. Provide correction, lock
-   and an exit warning. Keep unavailable actions visibly disabled.
+| Environment | Evidence it provides | Limits |
+| --- | --- | --- |
+| Native C++ tests | State transitions and deterministic failure cases | No rendering or device timing |
+| [LVGL with SDL](https://github.com/lvgl/lvgl/blob/master/docs/src/integration/pc/macos.mdx) | Shared UI, hit targets, navigation and gesture handling | Pointer input approximates touch |
+| [Espressif QEMU](https://docs.espressif.com/projects/esp-idf/en/latest/esp32s3/api-guides/tools/qemu.html) | Xtensa code, ESP-IDF startup and serial assertions | [No Wi-Fi or I²C](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md). The optional virtual framebuffer differs from the panel |
+| ESP32-S3 cross-build | Target code links and fits the partition layout | Only hardware establishes actual operation |
 
-**Done when** a new counter starts at 0–0 without provisioning. Each gesture
-changes one intended total once. Canceling reset preserves both totals.
-Local has no match history, set logic or upload path, even after Wi-Fi returns.
+### v0.2 · First session with the board, over USB-C
+
+[#5](https://github.com/smith3v/remote14/issues/5) Leave the battery disconnected. Verify the board revision and
+USB data cable. Flash the exact v0.1 candidate, capture boot output and
+confirm access to recovery mode. Replay the Mac scenarios. Check display
+orientation, all touch corners, GPIO18 debounce, power button behavior,
+wake, lock, accidental taps and readable USB-only status. Power cycle
+and verify a fresh Local counter starts at 0–0 without provisioning.
+
+**Done when** the Local flow works on the physical board over USB and
+the tested commit, hardware revision, power source and results are recorded.
+Fix and retest any board-specific failures. Proceed to Wi-Fi immediately.
+
+### Independent battery check · When the cell arrives
+
+[#6](https://github.com/smith3v/remote14/issues/6) After a successful USB baseline, follow the hardware checklist
+before connecting or charging the cell. Verify battery readings, USB removal,
+shutdown and restart on battery. Record actual results separately from
+seller claims. If compatibility is uncertain, continue on USB.
+
+This check gates [#17](https://github.com/smith3v/remote14/issues/17) and field readiness. It does not block v0.1,
+v0.2, provisioning, pairing, staged match control or recovery development.
 
 ## 2. Connectivity and registration (v0.3–v0.4)
 
 [Tracking epic #2](https://github.com/smith3v/remote14/issues/2)
 
 ### v0.3 · Wi-Fi
+
+Start profile and failover policy tests on the Mac with fake scan results,
+clock, storage and API responses once their dependencies are ready. Verify
+actual Wi-Fi, encrypted storage and phone setup on USB after #5. Keep the
+initial Local image independent of network initialization.
 
 1. [#9](https://github.com/smith3v/remote14/issues/9) Manage prioritized saved profiles and RAM-only **Use once**
    credentials. Support known open networks by explicit approval.
