@@ -1,0 +1,97 @@
+# Firmware builds
+
+The smoke image initializes LVGL and logs over USB Serial/JTAG. Expect a
+blank panel. It does not start radios, microphones, scoring or storage.
+**Hardware unverified.** See [#4](https://github.com/smith3v/remote14/issues/4)
+and the [implementation plan](../docs/plan.md).
+
+## Apple Silicon
+
+Use a native arm64 terminal, Xcode Command Line Tools (`xcode-select --install`)
+and Homebrew. Keep both checkouts in paths without spaces for ESP-IDF.
+Use a fresh directory for these commands.
+
+```sh
+brew install cmake ninja dfu-util python@3.12
+export PATH="$(brew --prefix python@3.12)/libexec/bin:$PATH"
+git clone --recurse-submodules https://github.com/smith3v/remote14.git
+cd remote14/firmware
+```
+
+For an existing checkout run `git submodule update --init` after switching
+branches. Both builds use the LVGL v9.2.2 submodule at `7f07a129`.
+
+### Native test
+
+Run from `firmware/` with CMake 3.20 or newer. No ESP-IDF or SDL required.
+
+```sh
+cmake -S host -B build/host
+cmake --build build/host --parallel
+ctest --test-dir build/host --output-on-failure
+```
+
+The test creates a headless 480 × 480 RGB565 display and checks for an
+active screen. It does not test rendering, input or device memory.
+
+### ESP32-C6
+
+Install [ESP-IDF](https://github.com/espressif/esp-idf/tree/v5.4.2)
+v5.4.2 once. Its installer selects riscv32-esp-elf esp-14.2.0_20241119.
+Run the last two commands from `firmware/` in each new build shell.
+
+```sh
+mkdir -p ~/esp
+git clone --recursive --branch v5.4.2 --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf-v5.4.2
+~/esp/esp-idf-v5.4.2/install.sh esp32c6
+. ~/esp/esp-idf-v5.4.2/export.sh
+bash build-c6.sh
+```
+
+The script runs `idf.py -B build/c6 set-target esp32c6`, which regenerates
+sdkconfig from defaults and clears the C6 build. Save local experiments
+first. Keep any future emulator output in `build/qemu`. CI runs the native
+test on macOS and the C6 script in `espressif/idf:v5.4.2` on Linux.
+
+## Budgets
+
+CI publishes `build/c6/size.txt` as **esp32c6-size**. Compare static RAM
+and code in RAM with the 512 KiB HP SRAM ceiling. No PSRAM is available.
+The report excludes runtime allocations such as stacks and DMA buffers.
+See [#24](https://github.com/smith3v/remote14/issues/24) for device measurements.
+
+The [16 MiB layout](partitions.csv) reserves the first 64 KiB for bootloader,
+partition table, default NVS and OTA selection. Two equal 7 MiB slots allow
+a replacement image while preserving the previous one. The final 1,984 KiB
+hold 4 KiB of NVS keys, 60 KiB of settings and a 1,920 KiB raw journal.
+The build checks the generated table and actual image length against both slots.
+
+These are reservations only. Before storing credentials, protect the key
+partition with flash encryption and initialize settings with
+[encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html).
+The encrypted flags on keys and journal require flash encryption to take effect.
+This build provisions no keys and burns no eFuses. Journal durability and
+automatic OTA rollback still require implementation. Before changing offsets
+or formats, verify both images can read settings and replay pending events
+across upgrade and rollback.
+
+## First USB flash and recovery
+
+Use only a fresh development board. Follow the [hardware checks](../hardware/README.md)
+and [#5](https://github.com/smith3v/remote14/issues/5). Leave the cell disconnected.
+Confirm the board revision and USB data cable. Identify the new port with
+`ls /dev/cu.usbmodem*`. Substitute it below and verify ESP32-C6 and 16 MB
+before writing anything. Stop on mismatch.
+
+```sh
+PORT=/dev/cu.usbmodemXXXX
+esptool.py --port "$PORT" flash_id
+idf.py -B build/c6 -p "$PORT" flash monitor
+```
+
+Look for `LVGL initialized. Display and input unavailable.` Exit with Ctrl+].
+If the application prevents connection, disconnect USB, hold BOOT while
+reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
+last known good build with the same layout, then reconnect without BOOT.
+A full flash rewrites OTA selection. Do not erase storage or use this
+procedure on provisioned hardware with pending work.
