@@ -118,3 +118,12 @@ reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
 last known good build with the same layout, then reconnect without BOOT.
 A full flash rewrites OTA selection. Do not erase storage or use this
 procedure on provisioned hardware with pending work.
+
+## Local scoring core
+
+After configuring the host build, run just the deterministic coordinator
+tests with `cmake --build build/host --target local_test && build/host/local_test`.
+This target neither builds nor links LVGL. The event loop posts commands
+in order and drains them before rendering. A full queue rejects the new
+command. The caller must handle rejection. The injected millisecond clock
+timestamps accepted changes without imposing a scoring delay.
