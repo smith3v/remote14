@@ -120,10 +120,10 @@ void check_score_layout()
             auto *total = lv_obj_get_child(card, 1);
             auto *hint = lv_obj_get_child(card, 2);
             require(name && total && hint && count_labels(total, expected), "Score labels");
-            require(lv_obj_get_height(total) >= 100 &&
-                    lv_obj_get_x(total) >= 10 && lv_obj_get_x2(total) <= lv_obj_get_width(card) - 10 &&
-                    lv_obj_get_y2(name) < lv_obj_get_y(total) &&
-                    lv_obj_get_y2(total) < lv_obj_get_y(hint), "Score size and clearance");
+            require(lv_obj_get_height(total) >= 90 &&
+                    lv_obj_get_x(total) >= 16 && lv_obj_get_x2(total) <= lv_obj_get_width(card) - 16 &&
+                    lv_obj_get_y2(name) + 10 <= lv_obj_get_y(total) &&
+                    lv_obj_get_y2(total) + 10 <= lv_obj_get_y(hint), "Score size and clearance");
             ++checked;
         }
         require(checked == 2, "Both scores visible");

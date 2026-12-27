@@ -110,7 +110,7 @@ timestamps accepted changes without imposing a scoring delay.
 From `firmware/` in a native Apple Silicon shell run
 
 ```sh
-brew install sdl2
+brew install sdl2 node
 cmake -S host -B build/sim -DREMOTE14_SIM=ON
 cmake --build build/sim --parallel
 ctest --test-dir build/sim --output-on-failure
@@ -148,7 +148,7 @@ and checks partial redraws. Host memory use cannot validate the C6 budget.
 The simulator needs Node.js (`brew install node` on macOS). CMake downloads
 the checksum-pinned LVGL font converter into the build directory. It
 rasterizes just digits 0–9 from the LVGL submodule’s Montserrat Bold
-at 140 px and 4 bits per pixel. See the [font license](ui/Montserrat-OFL.txt).
+at 130 px and 4 bits per pixel. See the [font license](ui/Montserrat-OFL.txt).
 The SDL test checks both cards for clipping and overlap from 0 to 99.
 Native tests with the simulator disabled need no Node.js or converter.
 

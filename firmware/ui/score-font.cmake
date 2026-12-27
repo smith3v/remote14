@@ -18,7 +18,7 @@ set(REMOTE14_SCORE_FONT "${CMAKE_CURRENT_BINARY_DIR}/remote14_score.c")
 add_custom_command(
     OUTPUT "${REMOTE14_SCORE_FONT}"
     COMMAND "${REMOTE14_NODE}" "${converter}" --font "${typeface}"
-            --size 140 --bpp 4 --format lvgl --no-compress --no-prefilter
+            --size 130 --bpp 4 --format lvgl --no-compress --no-prefilter
             -r 0x30-0x39 -o remote14_score.c
     DEPENDS "${converter}" "${typeface}" "${CMAKE_CURRENT_LIST_FILE}"
     VERBATIM)
