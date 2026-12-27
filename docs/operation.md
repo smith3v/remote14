@@ -18,6 +18,10 @@ match history or later server uploads. Joining Wi-Fi changes nothing.
 A future linked board could mirror both totals and submit button presses.
 Leaving a counter must make clear that its totals will be discarded.
 
+Local undo corrects only the most recent increment, once. A successful
+manual correction, confirmed reset or exit clears eligibility. Locking,
+canceling a dialog and attempts to go below zero preserve it.
+
 ### Dash14 match
 
 1. Plan the match in Telegram. Select Dash14, connect to the configured
