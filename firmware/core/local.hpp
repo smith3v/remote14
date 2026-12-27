@@ -14,12 +14,19 @@ struct Input {
     Team team = Team::Home;
 };
 
+inline constexpr unsigned max_score = 99;
+
+struct Undo {
+    Team team;
+    unsigned previous;
+};
+
 struct Snapshot {
     Page page = Page::Menu;
     unsigned home = 0;
     unsigned away = 0;
     bool locked = false;
-    std::optional<Team> undo;
+    std::optional<Undo> undo;
     std::uint32_t changed_at_ms = 0;
 };
 
