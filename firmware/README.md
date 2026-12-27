@@ -9,7 +9,14 @@ and the [implementation plan](../docs/plan.md).
 
 Use a native arm64 terminal, Xcode Command Line Tools (`xcode-select --install`)
 and Homebrew Python 3.14 (`brew install python@3.14` if missing).
-Run Make from the repository root. Start with `make help` for all targets.
+For a fresh checkout, clone the repository and list the available targets.
+Run all Make commands from the repository root.
+
+```sh
+git clone https://github.com/smith3v/remote14.git
+cd remote14
+make help
+```
 
 ### Native tests and simulator
 
