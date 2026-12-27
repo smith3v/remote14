@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Keep PATH and ESP-IDF activation private to each Make recipe.
+set -eo pipefail
+action=$1
+cd "$(dirname "$0")/.."
+root=${REMOTE14_HOME:-"$HOME/esp/remote14-tools"}
+host="$root/build-tools"
+idf="$root/esp-idf-v5.4.2"
+unset IDF_PYTHON_ENV_PATH PYTHONPATH PYTHONHOME VIRTUAL_ENV
+export IDF_TOOLS_PATH="$root" PYTHONNOUSERSITE=1 PIP_REQUIRE_VIRTUALENV=true
+
+fail() { echo "$*" >&2; exit 1; }
+
+case "$root" in
+    /*) ;;
+    *) fail "REMOTE14_HOME must be an absolute path" ;;
+esac
+case "$root" in
+    *" "*|*:*) fail "Choose a REMOTE14_HOME without spaces or colons" ;;
+esac
+
+# Keep the base interpreter first until export.sh selects the IDF venv.
+python_bin="$(brew --prefix python@3.14)/libexec/bin"
+[[ -x "$python_bin/python3" ]] || fail "Install Python with brew install python@3.14"
+export PATH="$python_bin:$host/bin:$PATH"
+
+case "$action" in
+    setup)
+        git submodule update --init --depth 1 -- vendor/lvgl
+        python3 -m venv "$host"
+        "$host/bin/python" -m pip install cmake==3.31.6 ninja==1.13.2
+        ;;
+    setup-device)
+        if [[ ! -d "$idf/.git" ]]; then
+            git clone --depth 1 --branch v5.4.2 https://github.com/espressif/esp-idf.git "$idf"
+        fi
+        [[ $(git -C "$idf" rev-parse HEAD) == f5c3654a1c2d2a01f7f67def7a0dc48e691f63c0 ]] ||
+            fail "Expected ESP-IDF v5.4.2 in $idf"
+        git -C "$idf" submodule update --init --recursive --depth 1 --jobs 8
+        "$idf/install.sh" esp32c6
+        source "$idf/export.sh"
+        python -m pip check
+        ;;
+    *)
+        [[ -x "$host/bin/cmake" && -f vendor/lvgl/CMakeLists.txt ]] || fail "Run make setup first"
+        ;;
+esac
+
+case "$action" in
+    test)
+        cmake -S host -B build/host -DREMOTE14_SIM=OFF
+        cmake --build build/host --parallel
+        ctest --test-dir build/host --output-on-failure --no-tests=error
+        ;;
+    test-sim|sim)
+        cmake -S host -B build/sim -DREMOTE14_SIM=ON
+        cmake --build build/sim --target remote14_sim --parallel
+        if [[ "$action" == sim ]]; then
+            exec build/sim/remote14_sim
+        fi
+        ctest --test-dir build/sim -R '^simulator$' --output-on-failure --no-tests=error
+        ;;
+    build|probe|flash|monitor)
+        [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
+        source "$idf/export.sh"
+        case "$action" in
+            build) bash build-c6.sh ;;
+            probe) esptool.py --port "$PORT" flash_id ;;
+            flash)
+                bash build-c6.sh
+                idf.py -B build/c6 -p "$PORT" flash
+                ;;
+            monitor) idf.py -B build/c6 -p "$PORT" monitor ;;
+        esac
+        ;;
+esac
