@@ -122,7 +122,11 @@ void smoke()
     event(repeat);
     key(SDLK_a);
     pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
-    view.move(110, 170);
+    SDL_Event motion{};
+    motion.type = SDL_MOUSEMOTION;
+    motion.motion.x = 110;
+    motion.motion.y = 170;
+    event(motion);
     pointer(SDL_MOUSEBUTTONUP, 110, 110);
     pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
     pointer(SDL_MOUSEBUTTONUP, 360, 110);
