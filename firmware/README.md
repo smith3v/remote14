@@ -60,8 +60,22 @@ and limit PATH changes to the build process.
 `make build` runs [build-c6.sh](build-c6.sh). It regenerates sdkconfig
 from defaults and clears the C6 build. Save local experiments first.
 `make clean` removes only `firmware/build/{host,sim,c6}`. It preserves
-installed tools and any future `build/qemu` output. CI runs CMake and
-CTest on macOS and the same C6 script in `espressif/idf:v5.4.2` on Linux.
+installed tools and any future `build/qemu` output.
+
+### Continuous integration
+
+Pull requests and pushes
+to main run the host tests on Ubuntu and the C6 script in
+`espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
+
+For a Mac check, open **Actions → Firmware → Run workflow** and leave
+the workflow branch on `main`. Optionally enter a branch, tag or commit
+in **ref** to test a different revision, even if it predates the workflow
+change. The manual run skips the C6 build. For example, from the CLI run
+
+```sh
+gh workflow run firmware.yml --ref main -f ref=codex/local-ui
+```
 
 ## Budgets
 
