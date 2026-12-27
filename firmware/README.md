@@ -73,8 +73,18 @@ bash build-c6.sh
 
 The script runs `idf.py -B build/c6 set-target esp32c6`, which regenerates
 sdkconfig from defaults and clears the C6 build. Save local experiments
-first. Keep any future emulator output in `build/qemu`. CI runs the native
-test on macOS and the C6 script in `espressif/idf:v5.4.2` on Linux.
+first. Keep any future emulator output in `build/qemu`. Pull requests and pushes
+to main run the host tests on Ubuntu and the C6 script in
+`espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
+
+For a Mac check, open **Actions → Firmware → Run workflow** and leave
+the workflow branch on `main`. Optionally enter a branch, tag or commit
+in **ref** to test a different revision, even if it predates the workflow
+change. The manual run skips the C6 build. For example, from the CLI run
+
+```sh
+gh workflow run firmware.yml --ref main -f ref=codex/local-ui
+```
 
 ## Budgets
 
