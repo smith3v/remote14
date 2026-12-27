@@ -7,13 +7,27 @@ and the [implementation plan](../docs/plan.md).
 
 ## Apple Silicon
 
-Use a native arm64 terminal, Xcode Command Line Tools (`xcode-select --install`)
-and Homebrew. Keep both checkouts in paths without spaces for ESP-IDF.
-Use a fresh directory for these commands.
+Use a native arm64 terminal with Xcode Command Line Tools (`xcode-select --install`)
+and Homebrew. Use paths without spaces for both checkouts. Start in a
+fresh shell with no virtual environment active. Install Python once with
+`brew install python@3.14` if missing. The C6 build was tested with 3.14.11.
+
+Run this setup in each new build shell. It selects Python 3.14, excludes
+user packages and makes pip refuse installs outside a virtual environment.
 
 ```sh
-brew install cmake ninja dfu-util python@3.12
-export PATH="$(brew --prefix python@3.12)/libexec/bin:$PATH"
+export PIP_REQUIRE_VIRTUALENV=true PYTHONNOUSERSITE=1
+export IDF_TOOLS_PATH="$HOME/esp/remote14-tools"
+export PATH="$(brew --prefix python@3.14)/libexec/bin:$IDF_TOOLS_PATH/build-tools/bin:$PATH"
+python3 --version
+```
+
+Install the build tools once and clone the project. Leave the build-tools
+environment unactivated so ESP-IDF can create its own environment.
+
+```sh
+python3 -m venv "$IDF_TOOLS_PATH/build-tools"
+"$IDF_TOOLS_PATH/build-tools/bin/python" -m pip install cmake==3.31.6 ninja==1.13.2
 git clone --recurse-submodules https://github.com/smith3v/remote14.git
 cd remote14/firmware
 ```
@@ -38,20 +52,39 @@ active screen. It does not test rendering, input or device memory.
 
 Install [ESP-IDF](https://github.com/espressif/esp-idf/tree/v5.4.2)
 v5.4.2 once. Its installer selects riscv32-esp-elf esp-14.2.0_20241119.
-Run the last two commands from `firmware/` in each new build shell.
+The installer creates an isolated Python environment under
+`$IDF_TOOLS_PATH/python_env/` for the ESP-IDF dependencies.
 
 ```sh
 mkdir -p ~/esp
 git clone --recursive --branch v5.4.2 --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf-v5.4.2
 ~/esp/esp-idf-v5.4.2/install.sh esp32c6
+```
+
+After the shell setup above, run these commands from `firmware/` in each
+new build shell. Check that Python runs inside the ESP-IDF environment.
+
+```sh
 . ~/esp/esp-idf-v5.4.2/export.sh
+python -c 'import sys; print(sys.executable); assert sys.prefix != sys.base_prefix and sys.version_info[:2] == (3, 14)'
+python -m pip check
 bash build-c6.sh
 ```
 
 The script runs `idf.py -B build/c6 set-target esp32c6`, which regenerates
 sdkconfig from defaults and clears the C6 build. Save local experiments
-first. Keep any future emulator output in `build/qemu`. CI runs the native
-test on macOS and the C6 script in `espressif/idf:v5.4.2` on Linux.
+first. Keep any future emulator output in `build/qemu`. Pull requests and pushes
+to main run the host tests on Ubuntu and the C6 script in
+`espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
+
+For a Mac check, open **Actions → Firmware → Run workflow** and leave
+the workflow branch on `main`. Optionally enter a branch, tag or commit
+in **ref** to test a different revision, even if it predates the workflow
+change. The manual run skips the C6 build. For example, from the CLI run
+
+```sh
+gh workflow run firmware.yml --ref main -f ref=codex/local-ui
+```
 
 ## Budgets
 
