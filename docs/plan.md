@@ -39,7 +39,10 @@ artifact clearly separated.
 
 **Optional emulator test** [#22](https://github.com/smith3v/remote14/issues/22) Use the
 [separate QEMU project](../firmware/README.md#optional-esp32-c6-smoke-test)
-for C6 startup and Local scoring with synthetic input. Keep the emulator
+for C6 startup and Local scoring with synthetic input. Use the optional
+[interactive prototype](../firmware/README.md#interactive-c6-prototype)
+from [#35](https://github.com/smith3v/remote14/issues/35) to try the same
+guest UI with a mouse and keyboard. Keep the emulator
 independent of CI, release packaging and the physical USB checks.
 
 **Done when** host tests and simulator scenarios pass and CI produces a
@@ -51,7 +54,7 @@ serial monitoring and recovery. Keep binaries out of Git. Include the memory rep
 | --- | --- | --- |
 | Native C++ tests | State transitions and deterministic failure cases | No rendering or device timing |
 | [LVGL with SDL](https://github.com/lvgl/lvgl/blob/master/docs/src/integration/pc/macos.mdx) | Shared UI, hit targets, navigation and gesture handling | Pointer input approximates touch |
-| [Espressif QEMU](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) (optional) | ESP32-C6 startup, synthetic taps and serial assertions | A different RISC-V machine cannot validate C6 firmware |
+| [Espressif QEMU](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) (optional) | ESP32-C6 startup, synthetic or interactive input and serial assertions | A different RISC-V machine cannot validate C6 firmware |
 | ESP32-C6 cross-build | Target code links and fits the partition layout | Only hardware establishes actual operation |
 
 ### v0.2 · First session with the board, over USB-C

@@ -60,7 +60,7 @@ and limit PATH changes to the build process.
 
 `make build` runs [build-c6.sh](build-c6.sh). It regenerates sdkconfig
 from defaults and clears the C6 build. Save local experiments first.
-`make clean` removes only `firmware/build/{host,sim,c6,qemu}`. It preserves
+`make clean` removes only `firmware/build/{host,sim,c6,qemu,qemu-ui}`. It preserves
 installed tools.
 
 ### Optional ESP32-C6 smoke test
@@ -101,6 +101,32 @@ Never flash this image to a board. It stays outside the USB bundle.
 Neither CI nor the device build requires QEMU. The shared startup log
 mentions real peripherals, but their behavior, timing and memory margins
 still require [physical USB checks](USB.md).
+
+### Interactive C6 prototype
+
+After `make setup-qemu`, run `make sim-qemu` on Apple Silicon. The first
+build may download SDL2. Wait for the Local menu in the 480 × 480 window.
+
+- Click Local and either score. Drag down on a score or click minus to
+  subtract. Moving off a control cancels the gesture.
+- Return simulates KEY (start or Undo). L simulates PWR (lock or unlock).
+  Use the on-screen reset and exit confirmations. Close the window to
+  stop QEMU and discard the session.
+
+Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
+The SDL process displays RGB565 strips compressed by run length.
+An inherited socket pair connects it to emulated UART1 for pixels and
+input. UART0 logs to `firmware/build/qemu-ui/uart.log`. No physical port
+or network listener is used. The interactive image stays under
+`build/qemu-ui`, separate from the unattended test and board bundle.
+
+Run `make sim-qemu BENCH=1` for a hidden-window check. It queues 20
+alternating taps, checks each resulting score and rendered pixels, then tests
+dragging away and back on a score and the reset confirmation. Times
+include the guest round trip, pixel readback, SDL presentation and acknowledgment.
+They exclude human press duration and physical screen refresh. They do
+not predict hardware latency.
+
 
 ### Continuous integration
 

@@ -99,13 +99,14 @@ case "$action" in
         ctest --test-dir build/sim -R '^simulator$' --output-on-failure --no-tests=error
         ;;
     setup-qemu) bash qemu/setup.sh "$qemu" ;;
-    build|probe|flash|monitor|flash-bundle|test-qemu)
+    build|probe|flash|monitor|flash-bundle|test-qemu|sim-qemu)
         [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
         source "$idf/export.sh"
         export PATH="$(dirname "$node"):$PATH"
         case "$action" in
             build) bash build-c6.sh ;;
             test-qemu) bash qemu/test.sh "$qemu" ;;
+            sim-qemu) bash qemu/test.sh "$qemu" interactive ;;
             probe) esptool.py --port "$PORT" flash_id ;;
             flash)
                 bash build-c6.sh
