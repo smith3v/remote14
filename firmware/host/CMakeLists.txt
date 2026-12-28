@@ -16,6 +16,11 @@ add_executable(local_test local_test.cpp)
 target_link_libraries(local_test PRIVATE local_core)
 add_test(NAME local_test COMMAND local_test)
 
+add_executable(controls_test controls_test.cpp)
+target_compile_features(controls_test PRIVATE cxx_std_17)
+target_include_directories(controls_test PRIVATE ../main)
+add_test(NAME controls_test COMMAND controls_test)
+
 set(sim_default OFF)
 if(DEFINED ENV{GITHUB_ACTIONS})
     set(sim_default ON)
