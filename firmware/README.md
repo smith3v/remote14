@@ -157,6 +157,19 @@ build may download SDL2. Wait for the Offline menu in the 480 × 480 window.
   Use the on-screen reset and exit confirmations. Close the window to
   stop QEMU and discard the session.
 
+Open **Settings** for the Wi-Fi demo. **Auto-connect** tries the saved
+Gym network, encounters a simulated login portal and falls back to Phone.
+Tap a row to connect, disconnect, change automatic selection or cycle
+priority (5 is highest). Forget requires confirmation. Try **Use once**
+or **Save and join** on Guest (open, requires approval) or Borrowed
+(simulated password). Only one temporary profile exists at a time.
+All four networks are synthetic. Even saved profiles reset when QEMU exits.
+The demo has no radio, real credentials or NVS access.
+
+Run `make sim-qemu BENCH=wifi` for a hidden-window replay. It sends taps
+through UART1 and checks rendered network selections, cancellation,
+disconnection and a return to Offline scoring.
+
 Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
 The SDL process displays RGB565 strips compressed by run length.
 An inherited socket pair connects it to emulated UART1 for pixels and

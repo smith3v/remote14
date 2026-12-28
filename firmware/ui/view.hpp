@@ -47,8 +47,9 @@ private:
         lv_obj_t *object;
         Input input;
         const char *name;
+        bool settings;
     };
-    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name);
+    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false);
     void control(Rect bounds, const char *text, Action action, unsigned color);
     std::array<Target, 7> targets_{}; // Two scores, two corrections and three footer buttons.
     unsigned target_count_ = 0;
