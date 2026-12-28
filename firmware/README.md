@@ -1,9 +1,10 @@
 # Firmware builds
 
-The smoke image initializes LVGL and logs over USB Serial/JTAG. Expect a
-blank panel. It does not start radios, microphones, scoring or storage.
-**Hardware unverified.** See [#4](https://github.com/smith3v/remote14/issues/4)
-and the [implementation plan](../docs/plan.md).
+The ESP32-C6 image runs the Local interface with USB Serial/JTAG logging.
+No network, phone, battery, SD card or pairing is required. Radios and
+microphones stay off. **Hardware unverified** until
+[#5](https://github.com/smith3v/remote14/issues/5). See the
+[board assumptions](../hardware/README.md) before flashing.
 
 ## Apple Silicon
 
@@ -29,11 +30,11 @@ make sim
 
 `make setup` initializes the pinned LVGL v9.2.2 submodule and installs
 CMake 3.31.6 and Ninja 1.13.2 in a Python virtual environment. It also
-installs the simulator runtime under the same tools directory. Repeat
+installs Node for generating the shared score font under the same tools directory. Repeat
 after changing the LVGL or tool versions. No ESP-IDF, account or board
 is required.
 
-`make test` runs the scoring tests and headless LVGL smoke test without
+`make test` runs the scoring and board input tests and headless LVGL smoke test without
 SDL. The simulator targets use an installed SDL2 or download the pinned
 source on first use. `make test-sim` runs the [Local scenario](#mac-simulator)
 with the dummy video driver. `make sim` opens the interactive window.
@@ -67,6 +68,10 @@ installed tools and any future `build/qemu` output.
 Pull requests and pushes
 to main run the host tests on Ubuntu and the C6 script in
 `espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
+Both jobs use the PR head commit or the pushed main commit. After host
+and SDL checks pass, the C6 job publishes **remote14-esp32c6-<SHA>**.
+Download it from the successful run and follow [USB.md](USB.md) to
+verify and flash that exact build. A merge creates a new main candidate.
 
 For a Mac check, open **Actions → Firmware → Run workflow** and leave
 the workflow branch on `main`. Optionally enter a branch, tag or commit
@@ -79,7 +84,7 @@ gh workflow run firmware.yml --ref main -f ref=codex/local-ui
 
 ## Budgets
 
-CI publishes `build/c6/size.txt` as **esp32c6-size**. Compare static RAM
+CI includes `build/c6/size.txt` in the USB bundle. Compare static RAM
 and code in RAM with the 512 KiB HP SRAM ceiling. No PSRAM is available.
 The report separates static usage from the dynamic display allocation.
 See [#24](https://github.com/smith3v/remote14/issues/24) for device measurements.
@@ -101,6 +106,15 @@ across upgrade and rollback.
 
 ## First USB flash and recovery
 
+For the first test use the [CI bundle procedure](USB.md). From the repository
+root, `make verify-bundle BUNDLE=path/to/extracted-directory` prints the SHA
+and checks all nine files and the flash layout offline. After checking the
+board and running `make probe`, use `make flash-bundle BUNDLE=path/to/extracted-directory PORT=...`
+to repeat verification and write that build. Relative paths start at the
+repository root. `make monitor PORT=...` works without a local build.
+
+### Flashing local source changes
+
 Use only a fresh development board. Follow the [hardware checks](../hardware/README.md)
 and [#5](https://github.com/smith3v/remote14/issues/5). Leave the cell disconnected.
 Confirm the board revision and USB data cable. Identify the new port with
@@ -114,8 +128,8 @@ make flash PORT=/dev/cu.usbmodemXXXX
 make monitor PORT=/dev/cu.usbmodemXXXX
 ```
 
-Pass the port explicitly each time. Flash rebuilds and checks the image.
-Look for `LVGL initialized. Display and input unavailable.` Exit with Ctrl+].
+Pass the port explicitly each time. `make flash` rebuilds and checks the image.
+Look for `Local ready. Radios off`. Exit with Ctrl+].
 If the application prevents connection, disconnect USB, hold BOOT while
 reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
 last known good build with the same layout, then reconnect without BOOT.
@@ -187,7 +201,7 @@ the system heap instead of reserving a separate static pool.
 
 For [#5](https://github.com/smith3v/remote14/issues/5), use the USB-only
 instructions above. Capture the startup and display samples, then repeat
-the following once the board adapters are present.
+the following on the target board.
 
 1. Record revision, commit, USB source, brightness and radio state. Save
    the idle sample after startup. Run 100 alternating taps with Undo,

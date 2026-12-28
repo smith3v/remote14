@@ -1,4 +1,4 @@
-.PHONY: help setup setup-device test test-sim sim build probe flash monitor clean
+.PHONY: help setup setup-device test test-sim sim build probe flash monitor clean verify-bundle flash-bundle
 .NOTPARALLEL:
 
 help:
@@ -10,6 +10,8 @@ help:
 	@echo "make build         Build and check the C6 image"
 	@echo "make probe   PORT=...  Identify the chip and flash"
 	@echo "make flash   PORT=...  Build and flash the C6 image"
+	@echo "make verify-bundle BUNDLE=...  Check an extracted CI bundle"
+	@echo "make flash-bundle BUNDLE=... PORT=...  Verify and write without rebuilding"
 	@echo "make monitor PORT=...  Open the serial monitor"
 	@echo "make clean         Remove generated host, sim and C6 builds"
 
@@ -19,13 +21,17 @@ setup:
 setup-device: setup
 	@bash firmware/scripts/tools.sh setup-device
 
-probe flash monitor: check-port
+probe flash flash-bundle monitor: check-port
 
-.PHONY: check-port
+.PHONY: check-port check-bundle
+verify-bundle flash-bundle: check-bundle
+check-bundle:
+	@test "$(origin BUNDLE)" = "command line" && test -n "$$BUNDLE" || { echo "Pass BUNDLE=path-to-extracted-directory on the make command line" >&2; exit 1; }
+
 check-port:
 	@test "$(origin PORT)" = "command line" && test -n "$$PORT" || { echo "Pass PORT=/dev/cu.usbmodemXXXX on the make command line" >&2; exit 1; }
 
-test test-sim sim build probe flash monitor:
+test test-sim sim build probe flash monitor verify-bundle flash-bundle:
 	@bash firmware/scripts/tools.sh $@
 
 clean:

@@ -2,6 +2,13 @@
 # Keep PATH and ESP-IDF activation private to each Make recipe.
 set -eo pipefail
 action=$1
+# Resolve relative bundle paths from the Make invocation, before changing directory.
+case "$action" in
+    verify-bundle|flash-bundle)
+        bundle=${BUNDLE:?Missing bundle directory}
+        [[ "$bundle" == /* ]] || bundle="$PWD/$bundle"
+        ;;
+esac
 cd "$(dirname "$0")/.."
 root=${REMOTE14_HOME:-"$HOME/esp/remote14-tools"}
 host="$root/build-tools"
@@ -21,6 +28,14 @@ esac
 case "$root" in
     *" "*|*:*) fail "Choose a REMOTE14_HOME without spaces or colons" ;;
 esac
+
+# Verification imports only the standard library and needs no SDK or submodules.
+if [[ "$action" == verify-bundle ]]; then
+    if [[ -x "$host/bin/python" ]]; then
+        exec "$host/bin/python" -I -S bundle.py verify "$bundle"
+    fi
+    exec python3 -I -S bundle.py verify "$bundle"
+fi
 
 # Keep the base interpreter first until export.sh selects the IDF venv.
 python_bin="$(brew --prefix python@3.14)/libexec/bin"
@@ -82,9 +97,10 @@ case "$action" in
         fi
         ctest --test-dir build/sim -R '^simulator$' --output-on-failure --no-tests=error
         ;;
-    build|probe|flash|monitor)
+    build|probe|flash|monitor|flash-bundle)
         [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
         source "$idf/export.sh"
+        export PATH="$(dirname "$node"):$PATH"
         case "$action" in
             build) bash build-c6.sh ;;
             probe) esptool.py --port "$PORT" flash_id ;;
@@ -92,7 +108,8 @@ case "$action" in
                 bash build-c6.sh
                 idf.py -B build/c6 -p "$PORT" flash
                 ;;
-            monitor) idf.py -B build/c6 -p "$PORT" monitor ;;
+            flash-bundle) python -I bundle.py flash "$bundle" "$PORT" ;;
+            monitor) python -I -m esp_idf_monitor --target esp32c6 --port "$PORT" --baud 115200 ;;
         esac
         ;;
 esac

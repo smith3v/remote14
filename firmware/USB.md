@@ -1,0 +1,56 @@
+# Remote14 USB candidate — hardware unverified
+
+For the Waveshare ESP32-C6-Touch-AMOLED-2.16 only. Use a fresh development
+board with **no battery or SD card**. Read hardware/README.md at the SHA
+in COMMIT. Check board revision, cable and USB data connection. This
+procedure rewrites the partition table, bootloader, application and OTA
+selection. Never use on a provisioned device or one with pending actions.
+
+Use the artifact from a successful Firmware run in smith3v/remote14.
+Extract the ZIP and keep the directories intact. Run these commands from
+the repository root on Apple Silicon. Replace the sample directory and
+port with your own. Quote paths containing spaces.
+
+```sh
+make verify-bundle BUNDLE="$HOME/Downloads/remote14-esp32c6-SHA"
+```
+
+Compare the printed commit to the intended GitHub revision. Checksums
+detect damage, they do not authenticate the publisher. Verification
+needs only Python 3.9+ with its standard library. For device access run
+`make setup-device` once from the matching checkout, then connect USB.
+
+```sh
+ls /dev/cu.usbmodem*
+make probe PORT=/dev/cu.usbmodemXXXX
+```
+
+Stop on any error or mismatch. Confirm ESP32-C6 and 16 MB before writing.
+
+```sh
+make flash-bundle BUNDLE="$HOME/Downloads/remote14-esp32c6-SHA" PORT=/dev/cu.usbmodemXXXX
+make monitor PORT=/dev/cu.usbmodemXXXX
+```
+
+`flash-bundle` verifies a private copy and writes its four images using
+the generated arguments. It never rebuilds. `make flash` builds locally
+and is unsuitable for testing a specific CI artifact. The serial monitor
+runs at 115200 baud without a local build or ELF for symbol decoding.
+
+Exit with Ctrl+]. For recovery disconnect USB, hold BOOT, reconnect,
+release BOOT and identify the port again. Repeat the checks with a known
+good bundle of the same layout. Reconnect without BOOT. Do not erase flash.
+
+## First USB session (#5)
+
+- Save sanitized boot output, including the 12-character version prefix,
+  startup memory samples and "Local ready. Radios off". Record full SHA,
+  revision, USB source, brightness (0x60) and radio state. Stop on errors.
+- Check colors, orientation, clipping, touch corners and release. Start
+  Local at 0–0. Alternate taps, swipe down, try minus at zero, KEY Undo,
+  short PWR lock, blocked taps and unlock. Verify one action per release.
+- Cancel and confirm reset and exit. Check USB status and recovery mode.
+  Power cycle and verify a fresh 0–0 without provisioning.
+- Follow USB memory measurements in firmware/README.md for repeated runs.
+  Compare against size.txt. Record wake behavior separately. Sleep and
+  battery operation are outside this candidate.
