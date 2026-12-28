@@ -1,0 +1,51 @@
+#include "memory.hpp"
+#include "esp_heap_caps.h"
+#include "esp_log.h"
+#include "esp_rom_sys.h"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+
+namespace remote14 {
+namespace {
+constexpr unsigned internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
+constexpr unsigned dma = internal | MALLOC_CAP_DMA;
+static_assert(LV_USE_STDLIB_MALLOC == LV_STDLIB_CLIB);
+}
+
+void monitor_allocations()
+{
+    // May run in interrupt context or just before a fatal LVGL assertion.
+    ESP_ERROR_CHECK(heap_caps_register_failed_alloc_callback(
+        [](size_t bytes, uint32_t, const char *) {
+            esp_rom_printf("remote14 allocation failed bytes=%u\n", unsigned(bytes));
+        }));
+}
+
+void sample_memory(const char *phase)
+{
+    multi_heap_info_t heap{}, buffers{};
+    heap_caps_get_info(&heap, internal);
+    heap_caps_get_info(&buffers, dma);
+    ESP_LOGI("memory", "%s bytes internal_free=%u min=%u largest=%u "
+             "dma_free=%u min=%u largest=%u main_stack_min_free=%u",
+             phase, unsigned(heap.total_free_bytes), unsigned(heap.minimum_free_bytes),
+             unsigned(heap.largest_free_block), unsigned(buffers.total_free_bytes),
+             unsigned(buffers.minimum_free_bytes), unsigned(buffers.largest_free_block),
+             unsigned(uxTaskGetStackHighWaterMark(nullptr)));
+}
+
+lv_display_t *partial_display()
+{
+    auto *first = heap_caps_aligned_alloc(16, strip_bytes, dma);
+    auto *second = heap_caps_aligned_alloc(16, strip_bytes, dma);
+    auto *display = first && second ? lv_display_create(480, 480) : nullptr;
+    if (!display) {
+        heap_caps_free(first);
+        heap_caps_free(second);
+        return nullptr;
+    }
+    lv_display_set_color_format(display, LV_COLOR_FORMAT_RGB565);
+    lv_display_set_buffers(display, first, second, strip_bytes, LV_DISPLAY_RENDER_MODE_PARTIAL);
+    return display;
+}
+}
