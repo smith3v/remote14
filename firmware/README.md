@@ -7,73 +7,64 @@ and the [implementation plan](../docs/plan.md).
 
 ## Apple Silicon
 
-Use a native arm64 terminal with Xcode Command Line Tools (`xcode-select --install`)
-and Homebrew. Use paths without spaces for both checkouts. Start in a
-fresh shell with no virtual environment active. Install Python once with
-`brew install python@3.14` if missing. The C6 build was tested with 3.14.11.
-
-Run this setup in each new build shell. It selects Python 3.14, excludes
-user packages and makes pip refuse installs outside a virtual environment.
+Use a native arm64 terminal, Xcode Command Line Tools (`xcode-select --install`)
+and Homebrew Python 3.14 (`brew install python@3.14` if missing).
+For a fresh checkout, clone the repository and list the available targets.
+Run all Make commands from the repository root.
 
 ```sh
-export PIP_REQUIRE_VIRTUALENV=true PYTHONNOUSERSITE=1
-export IDF_TOOLS_PATH="$HOME/esp/remote14-tools"
-export PATH="$(brew --prefix python@3.14)/libexec/bin:$IDF_TOOLS_PATH/build-tools/bin:$PATH"
-python3 --version
+git clone https://github.com/smith3v/remote14.git
+cd remote14
+make help
 ```
 
-Install the build tools once and clone the project. Leave the build-tools
-environment unactivated so ESP-IDF can create its own environment.
+### Native tests and simulator
 
 ```sh
-python3 -m venv "$IDF_TOOLS_PATH/build-tools"
-"$IDF_TOOLS_PATH/build-tools/bin/python" -m pip install cmake==3.31.6 ninja==1.13.2
-git clone --recurse-submodules https://github.com/smith3v/remote14.git
-cd remote14/firmware
+make setup
+make test
+make test-sim
+make sim
 ```
 
-For an existing checkout run `git submodule update --init` after switching
-branches. Both builds use the LVGL v9.2.2 submodule at `7f07a129`.
+`make setup` initializes the pinned LVGL v9.2.2 submodule and installs
+CMake 3.31.6 and Ninja 1.13.2 in a Python virtual environment. It also
+installs the simulator runtime under the same tools directory. Repeat
+after changing the LVGL or tool versions. No ESP-IDF, account or board
+is required.
 
-### Native test
-
-Run from `firmware/` with CMake 3.20 or newer. No ESP-IDF or SDL required.
-
-```sh
-cmake -S host -B build/host
-cmake --build build/host --parallel
-ctest --test-dir build/host --output-on-failure
-```
-
-The test creates a headless 480 × 480 RGB565 display and checks for an
-active screen. It does not test rendering, input or device memory.
+`make test` runs the scoring tests and headless LVGL smoke test without
+SDL. The simulator targets use an installed SDL2 or download the pinned
+source on first use. `make test-sim` runs the [Local scenario](#mac-simulator)
+with the dummy video driver. `make sim` opens the interactive window.
 
 ### ESP32-C6
 
-Install [ESP-IDF](https://github.com/espressif/esp-idf/tree/v5.4.2)
-v5.4.2 once. Its installer selects riscv32-esp-elf esp-14.2.0_20241119.
-The installer creates an isolated Python environment under
-`$IDF_TOOLS_PATH/python_env/` for the ESP-IDF dependencies.
-
 ```sh
-mkdir -p ~/esp
-git clone --recursive --branch v5.4.2 --depth 1 https://github.com/espressif/esp-idf.git ~/esp/esp-idf-v5.4.2
-~/esp/esp-idf-v5.4.2/install.sh esp32c6
+make setup-device
+make build
 ```
 
-After the shell setup above, run these commands from `firmware/` in each
-new build shell. Check that Python runs inside the ESP-IDF environment.
+`make setup-device` includes `make setup` and downloads several GB of
+[ESP-IDF v5.4.2](https://github.com/espressif/esp-idf/tree/v5.4.2) and
+tools for ESP32-C6, including riscv32-esp-elf esp-14.2.0_20241119.
+Run setup once. Subsequent builds work from a fresh shell.
 
-```sh
-. ~/esp/esp-idf-v5.4.2/export.sh
-python -c 'import sys; print(sys.executable); assert sys.prefix != sys.base_prefix and sys.version_info[:2] == (3, 14)'
-python -m pip check
-bash build-c6.sh
-```
+Both setup targets use `~/esp/remote14-tools` by default. Override with
+`REMOTE14_HOME=/absolute/path` on every Make invocation if needed.
+Choose a tools path without spaces or colons. ESP-IDF manages its own
+Python 3.14 environment under `python_env/`, separate from `build-tools/`.
+The recipes disable user packages, require a virtual environment for pip
+and limit PATH changes to the build process.
 
-The script runs `idf.py -B build/c6 set-target esp32c6`, which regenerates
-sdkconfig from defaults and clears the C6 build. Save local experiments
-first. Keep any future emulator output in `build/qemu`. Pull requests and pushes
+`make build` runs [build-c6.sh](build-c6.sh). It regenerates sdkconfig
+from defaults and clears the C6 build. Save local experiments first.
+`make clean` removes only `firmware/build/{host,sim,c6}`. It preserves
+installed tools and any future `build/qemu` output.
+
+### Continuous integration
+
+Pull requests and pushes
 to main run the host tests on Ubuntu and the C6 script in
 `espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
 
@@ -117,11 +108,13 @@ Confirm the board revision and USB data cable. Identify the new port with
 before writing anything. Stop on mismatch.
 
 ```sh
-PORT=/dev/cu.usbmodemXXXX
-esptool.py --port "$PORT" flash_id
-idf.py -B build/c6 -p "$PORT" flash monitor
+make probe PORT=/dev/cu.usbmodemXXXX
+# Only after checking the probe output on a fresh board
+make flash PORT=/dev/cu.usbmodemXXXX
+make monitor PORT=/dev/cu.usbmodemXXXX
 ```
 
+Pass the port explicitly each time. Flash rebuilds and checks the image.
 Look for `LVGL initialized. Display and input unavailable.` Exit with Ctrl+].
 If the application prevents connection, disconnect USB, hold BOOT while
 reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
@@ -131,26 +124,35 @@ procedure on provisioned hardware with pending work.
 
 ## Local scoring core
 
-After configuring the host build, run just the deterministic coordinator
-tests with `cmake --build build/host --target local_test && build/host/local_test`.
-This target neither builds nor links LVGL. The event loop posts commands
+After `make test`, rerun the coordinator test with `firmware/build/host/local_test`.
+The coordinator test does not link LVGL. The event loop posts commands
 in order and drains them before rendering. A full queue rejects the new
 command. The caller must handle rejection. The injected millisecond clock
 timestamps accepted changes without imposing a scoring delay.
 
 ## Mac simulator
 
-From `firmware/` in a native Apple Silicon shell run
+Run `make sim` after [host setup](#native-tests-and-simulator).
 
-```sh
-brew install sdl2
-cmake -S host -B build/sim -DREMOTE14_SIM=ON
-cmake --build build/sim --parallel
-ctest --test-dir build/sim --output-on-failure
-build/sim/remote14_sim
-```
+Click Local or press Return (KEY) to start. Tap Home or Away to add
+one. Swipe down at least 48 px inside a score or tap its minus control
+to subtract one. Each score ranges from 0 to 99. At zero the minus
+control is disabled. At 99 the card shows MAX and ignores taps but
+still accepts downward swipes. Return reverses one successful +1 or −1,
+even after a blocked attempt at a limit. Movement beyond 12 px cancels
+a tap. These thresholds are provisional. The lock leaves only Unlock
+active on the touchscreen.
 
-Click Local or press Return (KEY) to toggle the synthetic selection.
+| Key | Action |
+| --- | --- |
+| H / A | Add to Home / Away |
+| J / S | Subtract from Home / Away |
+| Return | Undo the last successful score change once |
+| L | Lock or unlock |
+| R / X | Request reset / exit |
+| Escape / Y | Cancel / confirm the open dialog |
+| W | Simulate Wi-Fi becoming available without leaving Local |
+
 Keys 1, 2 and 3 simulate USB only, unknown power and a 72% battery.
 Space pauses or resumes the LVGL clock. Period advances it by 100 ms
 while paused. Input and redraws stay active. Close the window to quit.
@@ -159,6 +161,13 @@ The SDL adapter sends pointer coordinates and logical buttons to the
 shared view. It copies partial RGB565 updates from one 480 × 32 strip
 to a host texture. The hidden SDL test uses the dummy video driver
 and checks partial redraws. Host memory use cannot validate the C6 budget.
+
+CMake downloads the checksum-pinned LVGL font converter into the build
+directory. It rasterizes just digits 0–9 from the LVGL submodule’s
+Montserrat Bold at 130 px and 4 bits per pixel.
+See the [font license](ui/Montserrat-OFL.txt).
+The SDL test checks both cards for clipping and overlap from 0 to 99.
+Native tests with the simulator disabled skip font generation.
 
 GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
 CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure

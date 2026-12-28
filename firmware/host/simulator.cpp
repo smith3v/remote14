@@ -43,10 +43,19 @@ void key(SDL_Keycode code)
 {
     switch (code) {
     case SDLK_RETURN: view.button(Button::Key); break;
+    case SDLK_h: view.button(Button::Home); break;
+    case SDLK_a: view.button(Button::Away); break;
+    case SDLK_j: view.button(Button::MinusHome); break;
+    case SDLK_s: view.button(Button::MinusAway); break;
+    case SDLK_r: view.button(Button::Reset); break;
+    case SDLK_x: view.button(Button::Leave); break;
+    case SDLK_ESCAPE: view.button(Button::Cancel); break;
+    case SDLK_y: view.button(Button::Confirm); break;
+    case SDLK_w: view.network(true); break;
     case SDLK_l: view.button(Button::Power); break;
     case SDLK_1: view.power(Power::Usb); break;
     case SDLK_2: view.power(Power::Unknown); break;
-    case SDLK_3: view.power(Power::Battery); break;
+    case SDLK_3: view.power(Power::Battery, 72); break;
     case SDLK_SPACE: paused = !paused; break;
     case SDLK_PERIOD: if (paused) lv_tick_inc(100); break;
     }
@@ -80,17 +89,162 @@ void pointer(Uint32 type, int x, int y)
     event(e);
 }
 
+unsigned count_labels(lv_obj_t *obj, const char *text, bool disabled = false)
+{
+    if (lv_obj_check_type(obj, &lv_label_class))
+        return !std::strcmp(lv_label_get_text(obj), text) &&
+               lv_obj_has_state(obj, LV_STATE_DISABLED) == disabled;
+
+    unsigned count = 0;
+    for (unsigned i = 0; i < lv_obj_get_child_count(obj); ++i)
+        count += count_labels(lv_obj_get_child(obj, i), text, disabled);
+    return count;
+}
+
+void check_score_layout()
+{
+    auto *screen = lv_screen_active();
+    for (unsigned score = 0; score <= max_score; ++score) {
+        if (score) {
+            key(SDLK_h);
+            key(SDLK_a);
+        }
+        render();
+        char expected[4];
+        std::snprintf(expected, sizeof expected, "%u", score);
+        unsigned checked = 0;
+        for (unsigned i = 0; i < lv_obj_get_child_count(screen); ++i) {
+            auto *card = lv_obj_get_child(screen, i);
+            if (!count_labels(card, expected)) continue;
+            auto *name = lv_obj_get_child(card, 0);
+            auto *total = lv_obj_get_child(card, 1);
+            auto *hint = lv_obj_get_child(card, 2);
+            require(name && total && hint && count_labels(total, expected), "Score labels");
+            require(lv_obj_get_height(total) >= 90 &&
+                    lv_obj_get_x(total) >= 16 && lv_obj_get_x2(total) <= lv_obj_get_width(card) - 16 &&
+                    lv_obj_get_y2(name) + 10 <= lv_obj_get_y(total) &&
+                    lv_obj_get_y2(total) + 10 <= lv_obj_get_y(hint), "Score size and clearance");
+            ++checked;
+        }
+        require(checked == 2, "Both scores visible");
+    }
+}
+
 void smoke()
 {
     render();
     require(flushed >= 480 * 480, "Initial frame");
-    flushed = 0;
-    pointer(SDL_MOUSEBUTTONDOWN, 180, 180);
-    pointer(SDL_MOUSEBUTTONUP, 180, 180);
+    auto tap = [](int x, int y) {
+        pointer(SDL_MOUSEBUTTONDOWN, x, y);
+        pointer(SDL_MOUSEBUTTONUP, x, y);
+    };
+    auto check = [](unsigned home, unsigned away) {
+        auto s = view.snapshot();
+        require(s.page == Page::Counter && s.home == home && s.away == away, "Local totals");
+    };
+    tap(140, 300);
+    require(view.snapshot().page == Page::Menu, "Disabled mode");
+    tap(180, 180);
+    check(0, 0);
     render();
-    require(view.selected() && flushed && flushed < 480 * 480, "Partial pointer redraw");
+    auto *screen = lv_screen_active();
+    require(count_labels(screen, "-1", true) == 2, "Both corrections disabled at zero");
+    flushed = 0;
+    tap(110, 150);
+    pointer(SDL_MOUSEBUTTONUP, 110, 150);
+    check(1, 0);
+    render();
+    require(flushed && flushed < 480 * 480, "Partial pointer redraw");
+    require(count_labels(screen, "-1", true) == 1, "Independent correction controls");
     key(SDLK_RETURN);
-    require(!view.selected(), "KEY");
+    check(0, 0);
+    SDL_Event repeat{};
+    repeat.type = SDL_KEYDOWN;
+    repeat.key.keysym.sym = SDLK_h;
+    event(repeat);
+    repeat.key.repeat = 1;
+    event(repeat);
+    key(SDLK_a);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    SDL_Event motion{};
+    motion.type = SDL_MOUSEMOTION;
+    motion.motion.x = 110;
+    motion.motion.y = 170;
+    event(motion);
+    pointer(SDL_MOUSEBUTTONUP, 110, 110);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    pointer(SDL_MOUSEBUTTONUP, 360, 110);
+    check(1, 1);
+    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
+    pointer(SDL_MOUSEBUTTONUP, 110, 200);
+    check(0, 1);
+    tap(100, 320);
+    key(SDLK_j);
+    key(SDLK_RETURN);
+    check(1, 1);
+    key(SDLK_RETURN);
+    check(1, 1);
+    tap(100, 320);
+    tap(350, 320);
+    check(0, 0);
+    for (int i = 0; i < 50; ++i) {
+        tap(100, 160);
+        key(SDLK_a);
+    }
+    check(50, 50);
+    for (int i = 50; i < 99; ++i) tap(100, 160);
+    render();
+    check(99, 50);
+    require(count_labels(screen, "MAX") == 1 && count_labels(screen, "+1") == 1,
+            "Only Home is at the limit");
+    tap(100, 160);
+    key(SDLK_h);
+    check(99, 50);
+    key(SDLK_RETURN);
+    check(98, 50);
+    require(count_labels(screen, "+1") == 2, "Undo enables addition");
+    key(SDLK_h);
+    for (int i = 50; i < 100; ++i) key(SDLK_a);
+    render();
+    check(99, 99);
+    require(count_labels(screen, "MAX") == 2, "Both teams capped");
+    pointer(SDL_MOUSEBUTTONDOWN, 350, 110);
+    pointer(SDL_MOUSEBUTTONUP, 350, 200);
+    check(99, 98);
+    tap(100, 160);
+    key(SDLK_RETURN);
+    check(99, 99);
+    require(count_labels(screen, "MAX") == 2, "Undo restores the limit");
+    key(SDLK_j);
+    key(SDLK_s);
+    key(SDLK_w);
+    check(98, 98);
+    tap(240, 420);
+    require(view.snapshot().locked, "Lock");
+    tap(100, 160);
+    key(SDLK_a);
+    key(SDLK_r);
+    check(98, 98);
+    key(SDLK_l);
+    tap(390, 420);
+    require(view.snapshot().page == Page::Reset, "Reset prompt");
+    render();
+    tap(100, 330);
+    check(98, 98);
+    tap(80, 420);
+    require(view.snapshot().page == Page::Leave, "Exit prompt");
+    key(SDLK_ESCAPE);
+    check(98, 98);
+    key(SDLK_r);
+    key(SDLK_y);
+    check(0, 0);
+    key(SDLK_h);
+    key(SDLK_x);
+    tap(330, 330);
+    require(view.snapshot().page == Page::Menu, "Exit");
+    key(SDLK_RETURN);
+    check(0, 0);
+    render();
     key(SDLK_SPACE);
     const auto now = lv_tick_get();
     key(SDLK_PERIOD);
@@ -124,6 +278,7 @@ int main(int argc, char **argv)
     view.power(Power::Usb);
     if (test) {
         smoke();
+        check_score_layout();
     } else {
         auto last = SDL_GetTicks();
         bool running = true;
