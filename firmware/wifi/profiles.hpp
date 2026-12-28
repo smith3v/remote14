@@ -7,7 +7,7 @@
 #include <string_view>
 
 namespace remote14::wifi {
-enum class Security { Open, Wpa2, Wpa3 };
+enum class Security { Open = 0, Wpa2 = 1, Wpa3 = 2 };
 struct Profile {
     std::string ssid;
     Security security;

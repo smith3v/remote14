@@ -155,7 +155,7 @@ build may download SDL2. Wait for the Offline menu in the 480 × 480 window.
   outside the target or beyond the 24 px tolerance cancels it.
 - Return simulates KEY (start or Undo). L simulates PWR (lock or unlock).
   Use the on-screen reset and exit confirmations. Close the window to
-  stop QEMU and discard the session.
+  stop QEMU. Offline scores and temporary networks reset on restart.
 
 Open **Settings** for the Wi-Fi demo. **Auto-connect** tries the saved
 Gym network, encounters a simulated login portal and falls back to Phone.
@@ -163,8 +163,22 @@ Tap a row to connect, disconnect, change automatic selection or cycle
 priority (5 is highest). Forget requires confirmation. Try **Use once**
 or **Save and join** on Guest (open, requires approval) or Borrowed
 (simulated password). Only one temporary profile exists at a time.
-All four networks are synthetic. Even saved profiles reset when QEMU exits.
-The demo has no radio, real credentials or NVS access.
+All four networks and credentials are synthetic. The guest uses ESP-IDF
+encrypted NVS on the settings partition. QEMU does not protect the key
+partition with flash encryption. Never use real credentials in this image.
+
+Close the window and run `make sim-qemu` again to restore saved profiles.
+The launcher preserves the keys and settings in `build/qemu-ui/session.bin`
+across builds with the same partition table. Gym and Phone are seeded once.
+Deleting a profile persists. Removing the build directory (including with
+`make clean`) clears the demo state. Benchmarks use separate temporary images.
+
+Run `make sim-qemu BENCH=nvs` for four cold boots of one test image.
+The first saves Borrowed after forgetting Phone. The second uses Phone
+once and disconnects. The third checks that Phone is unsaved, reconnects
+to Borrowed with its stored credential and forgets it. The fourth checks
+the deletion. The host checks the rendered labels and compares the entire
+flash image byte for byte across the Use once and read-only boots.
 
 Run `make sim-qemu BENCH=wifi` for a hidden-window replay. It sends taps
 through UART1 and checks rendered network selections, cancellation,
@@ -217,7 +231,7 @@ a replacement image while preserving the previous one. The final 1,984 KiB
 hold 4 KiB of NVS keys, 60 KiB of settings and a 1,920 KiB raw journal.
 The build checks the generated table and actual image length against both slots.
 
-These are reservations only. Before storing credentials, protect the key
+On the physical board these are reservations only. Before storing credentials, protect the key
 partition with flash encryption and initialize settings with
 [encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html).
 The encrypted flags on keys and journal require flash encryption to take effect.

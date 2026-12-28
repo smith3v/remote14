@@ -262,6 +262,7 @@ TapEvent View::release(int x, int y)
     if (pressed_->settings) {
         const auto *name = cancel().target;
         demo::tap(x_, y_, x, y);
+        if (demo::busy()) return {"accepted", name};
         network_ = demo::connected();
         draw();
         return {"accepted", name};

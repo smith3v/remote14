@@ -1,7 +1,13 @@
 #include "wifi_demo.hpp"
 #include "widgets.hpp"
 #include "failover.hpp"
+#include <algorithm>
 #include <iterator>
+#include "nvs_store.hpp"
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
+#include "freertos/queue.h"
+#include "mbedtls/platform_util.h"
 
 namespace remote14::demo {
 using namespace wifi;
@@ -14,19 +20,9 @@ constexpr Signal networks[] = {
 constexpr auto count = std::size(networks);
 constexpr auto key = "synthetic";
 
-// Only the four fixtures exist in this session. No credentials touch flash.
-struct Session : Store {
-    std::array<std::optional<Profile>, saved_limit> records{};
-    bool read(Slot i, std::optional<Profile> &out) override { out = records[i]; return true; }
-    bool write(Slot i, const Profile &p, std::string_view) override { records[i] = p; return true; }
-    bool erase(Slot i) override { records[i].reset(); return true; }
-    bool read_key(Slot i, std::string &out) override {
-        out = records[i]->security == Security::Open ? "" : key;
-        return true;
-    }
-} store;
+NvsStore store;
 Profiles profiles(store);
-enum class Page { Closed, List, Details, Forget, Open };
+enum class Page { Closed, Error, List, Details, Forget, Open };
 Page page = Page::Closed;
 unsigned selected = 0;
 std::optional<Slot> link;
@@ -104,6 +100,11 @@ void draw()
     auto text = [root](const char *msg, int y, unsigned color = white) {
         return label(root, msg, color, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, y);
     };
+    if (page == Page::Error) {
+        text("Wi-Fi storage unavailable", 180, amber);
+        control(back, "Back");
+        return;
+    }
     if (page == Page::List) {
         text(notice, 60, mint);
         for (unsigned i = 0; i < count; ++i) {
@@ -128,7 +129,7 @@ void draw()
     lv_label_set_text_fmt(text("", 138, muted), "%s    %d dBm", security(s.security), s.rssi);
     if (page == Page::Forget || page == Page::Open) {
         bool forget = page == Page::Forget;
-        text(forget ? "Remove this profile from the session?" : "This network has no encryption.", 212, amber);
+        text(forget ? "Forget this network?" : "This network has no encryption.", 212, amber);
         if (!forget) text(once ? "Join for this session only?" : "Allow automatic connections to Guest?", 250);
         control(back, "Cancel");
         control(action, forget ? "Forget" : once ? "Join once" : "Allow and save", amber);
@@ -139,7 +140,7 @@ void draw()
         text(s.security == Security::Open ? "Approval required" : "Simulated password supplied", 182);
         control(left, "Use once");
         control(right, "Save and join", mint);
-        text("Saved profiles last until QEMU closes.", 325, muted);
+        text("Saved profiles survive a restart.", 325, muted);
         if (profiles.get(temporary)) text("Use once replaces the temporary profile.", 350, amber);
         return;
     }
@@ -157,18 +158,51 @@ void draw()
     control(action, link == slot ? "Disconnect" : "Connect", mint);
 }
 
-void tap(int x0, int y0, int x, int y)
+namespace {
+bool blank(const esp_partition_t *part)
+{
+    if (!part) return false;
+    uint8_t bytes[256];
+    for (size_t offset = 0; offset < part->size; offset += sizeof(bytes)) {
+        if (esp_partition_read_raw(part, offset, bytes, sizeof(bytes)) != ESP_OK ||
+            std::any_of(std::begin(bytes), std::end(bytes), [](uint8_t b) { return b != 0xff; }))
+            return false;
+    }
+    return true;
+}
+
+bool initialize()
+{
+    // QEMU only. No flash encryption or eFuse writes. Never use real credentials.
+    auto *part = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+                                          ESP_PARTITION_SUBTYPE_DATA_NVS_KEYS, "nvs_keys");
+    if (!part) return false;
+    nvs_sec_cfg_t keys{};
+    auto err = nvs_flash_read_security_cfg(part, &keys);
+    if (err == ESP_ERR_NVS_KEYS_NOT_INITIALIZED) {
+        // Never replace missing keys over a populated settings partition.
+        auto *settings = esp_partition_find_first(ESP_PARTITION_TYPE_DATA,
+                                                  ESP_PARTITION_SUBTYPE_DATA_NVS, "settings");
+        if (blank(part) && blank(settings)) err = nvs_flash_generate_keys(part, &keys);
+    }
+    bool opened = err == ESP_OK && store.open(keys);
+    mbedtls_platform_zeroize(&keys, sizeof(keys));
+    bool seeded = false;
+    if (!opened || !profiles.load() || !store.seeded(seeded)) return false;
+    return seeded || (put({"Gym", Security::Wpa2, false, 3}, false) &&
+                      put({"Phone", Security::Wpa3, false, 2}, false) && store.mark_seeded());
+}
+
+void handle(int x0, int y0, int x, int y)
 {
     auto hit = [&](Rect r) { return r.contains(x0, y0) && r.contains(x, y); };
     if (page == Page::Closed) {
-        static bool initialized = false;
-        if (!initialized) {
-            profiles.load();
-            put({"Gym", Security::Wpa2, false, 3}, false);
-            put({"Phone", Security::Wpa3, false, 2}, false);
-            initialized = true;
-        }
-        page = Page::List;
+        static const bool ready = initialize();
+        page = ready ? Page::List : Page::Error;
+        return;
+    }
+    if (page == Page::Error) {
+        if (hit(back)) page = Page::Closed;
         return;
     }
     if (page == Page::List) {
@@ -190,7 +224,12 @@ void tap(int x0, int y0, int x, int y)
             } else add();
         }
     } else if (page == Page::Forget) {
-        if (hit(action) && slot && profiles.forget(*slot)) {
+        if (hit(action) && slot) {
+            if (!profiles.forget(*slot)) {
+                notice = "Could not remove profile";
+                page = Page::List;
+                return;
+            }
             if (link == slot) link.reset();
             page = Page::List;
             notice = "Profile removed";
@@ -214,5 +253,46 @@ void tap(int x0, int y0, int x, int y)
             once = false;
         } else put(p, false);
     }
+}
+
+struct Tap { int x0, y0, x, y; };
+QueueHandle_t requests;
+QueueHandle_t replies;
+bool pending = false;
+
+void worker(void *)
+{
+    Tap input;
+    for (;;) {
+        xQueueReceive(requests, &input, portMAX_DELAY);
+        handle(input.x0, input.y0, input.x, input.y);
+        bool done = true;
+        xQueueSend(replies, &done, portMAX_DELAY);
+    }
+}
+}
+
+// The display loop yields ownership of demo state until the reply arrives.
+void tap(int x0, int y0, int x, int y)
+{
+    static const bool started = [] {
+        requests = xQueueCreate(1, sizeof(Tap));
+        replies = xQueueCreate(1, sizeof(bool));
+        return requests && replies &&
+               xTaskCreate(worker, "wifi_store", 6144, nullptr, 2, nullptr) == pdPASS;
+    }();
+    Tap input{x0, y0, x, y};
+    pending = started && xQueueSend(requests, &input, 0) == pdTRUE;
+    if (!pending) page = page == Page::Error ? Page::Closed : Page::Error;
+}
+
+bool busy() { return pending; }
+
+bool complete()
+{
+    bool done;
+    if (!pending || xQueueReceive(replies, &done, 0) != pdTRUE) return false;
+    pending = false;
+    return true;
 }
 }

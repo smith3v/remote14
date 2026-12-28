@@ -1,5 +1,5 @@
 if(REMOTE14_MODE STREQUAL "interactive")
-    set(adapter interactive.cpp wifi_demo.cpp "../../wifi/profiles.cpp")
+    set(adapter interactive.cpp wifi_demo.cpp "../../wifi/nvs_store.cpp" "../../wifi/profiles.cpp")
 else()
     set(adapter fake.cpp "../../tests/wifi_scenario.cpp" "../../wifi/profiles.cpp")
 endif()
@@ -8,7 +8,7 @@ idf_component_register(
     SRCS "${adapter}" "../../main/main.cpp" "../../main/memory.cpp"
          "../../ui/view.cpp" "../../core/offline.cpp"
     PRIV_INCLUDE_DIRS "../../wifi" "../../main" "../../ui" "../../core"
-    PRIV_REQUIRES lvgl esp_timer)
+    PRIV_REQUIRES lvgl esp_timer nvs_flash mbedtls)
 
 if(NOT CMAKE_BUILD_EARLY_EXPANSION)
     if(REMOTE14_MODE STREQUAL "interactive")
