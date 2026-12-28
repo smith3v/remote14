@@ -19,6 +19,32 @@ cd remote14
 make help
 ```
 
+### Choose a simulator
+
+Both windows show the same Local interface and use the same scoring code.
+Choose based on what you want to check.
+
+| Task | One-time setup | Run |
+| --- | --- | --- |
+| Iterate on fonts, spacing, colors or gestures. Simulate power and Wi-Fi status or pause the UI clock. | `make setup` | [`make sim`](#mac-simulator) |
+| Try a scoring session with the firmware running under ESP-IDF and FreeRTOS on an emulated ESP32-C6. | `make setup-qemu` | [`make sim-qemu`](#interactive-c6-prototype) |
+
+The native simulator skips the firmware build. QEMU boots a separate
+C6 image with simulated peripherals. To use both, run `make setup-qemu`
+once. It includes `make setup`.
+
+**Automated checks**
+
+- `make test-sim` runs the native UI regression suite used in CI, including
+  score layout checks from 0 to 99, Undo, lock and navigation.
+- [`make test-qemu`](#optional-esp32-c6-smoke-test) boots the emulated C6
+  and checks scoring and reset with scripted taps.
+- `make sim-qemu BENCH=1` measures the interactive simulator's response
+  to synthetic taps in a hidden window.
+
+Use the [USB checklist](USB.md) for physical touch accuracy, button
+debounce, display timing and actual memory headroom.
+
 ### Native tests and simulator
 
 ```sh
@@ -51,7 +77,7 @@ make build
 tools for ESP32-C6, including riscv32-esp-elf esp-14.2.0_20241119.
 Run setup once. Subsequent builds work from a fresh shell.
 
-Both setup targets use `~/esp/remote14-tools` by default. Override with
+All setup targets use `~/esp/remote14-tools` by default. Override with
 `REMOTE14_HOME=/absolute/path` on every Make invocation if needed.
 Choose a tools path without spaces or colons. ESP-IDF manages its own
 Python 3.14 environment under `python_env/`, separate from `build-tools/`.
@@ -60,8 +86,73 @@ and limit PATH changes to the build process.
 
 `make build` runs [build-c6.sh](build-c6.sh). It regenerates sdkconfig
 from defaults and clears the C6 build. Save local experiments first.
-`make clean` removes only `firmware/build/{host,sim,c6}`. It preserves
-installed tools and any future `build/qemu` output.
+`make clean` removes only `firmware/build/{host,sim,c6,qemu,qemu-ui}`. It preserves
+installed tools.
+
+### Optional ESP32-C6 smoke test
+
+On Apple Silicon, run these from the repository root.
+
+```sh
+make setup-qemu
+make test-qemu
+```
+
+Setup includes `make setup-device`. It downloads the SHA-256 checked
+[Espressif QEMU 9.2.2 release](https://github.com/espressif/qemu/releases/tag/esp-develop-9.2.2-20261109)
+and unpacks Homebrew runtime bottles into a private tools directory.
+Homebrew selects current bottles for your macOS version. No global
+linking or additional Python packages are needed.
+
+For [#22](https://github.com/smith3v/remote14/issues/22), we checked
+`qemu-system-riscv32 --version` and `-machine help` on macOS arm64.
+The [ESP-IDF 5.4.2 tool manifest](https://github.com/espressif/esp-idf/blob/v5.4.2/tools/tools.json#L940-L972)
+pins `esp_develop_9.0.0_20240606`, which lists only `esp32c3` among
+Espressif machines. The separate `esp_develop_9.2.2_20261109` binary
+lists `esp32c6`. The test checks both the version and exact machine name.
+
+The [headless project](qemu/CMakeLists.txt) uses the C6 toolchain and
+shares the startup loop, LVGL view, memory diagnostics and scoring core.
+Fake adapters supply USB status, inject touch coordinates and acknowledge
+display flushes. Each tap must produce a redraw and the expected screen
+and score. The scenario enters Local at 0–0, scores Home and Away,
+cancels reset at 1–1 and confirms reset back to 0–0.
+
+Inspect `firmware/build/qemu/uart.log` for `REMOTE14_QEMU_PASS`.
+The test fails on a scenario error, a repeated startup marker, an early
+exit or a 20-second UART timeout after launch. Flash writes use a disposable
+snapshot of the 16 MiB image. No USB port is opened.
+
+Never flash this image to a board. It stays outside the USB bundle.
+Neither CI nor the device build requires QEMU. The shared startup log
+mentions real peripherals, but their behavior, timing and memory margins
+still require [physical USB checks](USB.md).
+
+### Interactive C6 prototype
+
+After `make setup-qemu`, run `make sim-qemu` on Apple Silicon. The first
+build may download SDL2. Wait for the Local menu in the 480 × 480 window.
+
+- Click Local and either score. Drag down on a score or click minus to
+  subtract. Moving off a control cancels the gesture.
+- Return simulates KEY (start or Undo). L simulates PWR (lock or unlock).
+  Use the on-screen reset and exit confirmations. Close the window to
+  stop QEMU and discard the session.
+
+Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
+The SDL process displays RGB565 strips compressed by run length.
+An inherited socket pair connects it to emulated UART1 for pixels and
+input. UART0 logs to `firmware/build/qemu-ui/uart.log`. No physical port
+or network listener is used. The interactive image stays under
+`build/qemu-ui`, separate from the unattended test and board bundle.
+
+Run `make sim-qemu BENCH=1` for a hidden-window check. It queues 20
+alternating taps, checks each resulting score and rendered pixels, then tests
+dragging away and back on a score and the reset confirmation. Times
+include the guest round trip, pixel readback, SDL presentation and acknowledgment.
+They exclude human press duration and physical screen refresh. They do
+not predict hardware latency.
+
 
 ### Continuous integration
 
@@ -145,6 +236,9 @@ command. The caller must handle rejection. The injected millisecond clock
 timestamps accepted changes without imposing a scoring delay.
 
 ## Mac simulator
+
+The shortcuts below apply to the native simulator. For QEMU, see
+[interactive C6 controls](#interactive-c6-prototype).
 
 Run `make sim` after [host setup](#native-tests-and-simulator).
 
