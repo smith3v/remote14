@@ -85,6 +85,7 @@ case "$action" in
     build|probe|flash|monitor)
         [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
         source "$idf/export.sh"
+        export PATH="$(dirname "$node"):$PATH"
         case "$action" in
             build) bash build-c6.sh ;;
             probe) esptool.py --port "$PORT" flash_id ;;

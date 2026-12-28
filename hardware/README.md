@@ -33,6 +33,26 @@ and GPIO1–4 for D0–D3. Check the PMIC display power sequence and KEY
 wiring against the received revision. Keep pin assignments, shared bus
 ownership and recovery controls in the board support layer.
 
+The [C6 reference implementation](https://github.com/waveshareteam/ESP32-C6-Touch-AMOLED-2.16/tree/955fffd9c1c352094706761b416807d871d6a7ba/examples/arduino/libraries/board_config/src)
+calls the display and touch drivers SH8601 and CST9217. For the advertised
+CO5300 and CST9220 we use its board-specific QSPI commands and I²C report
+layout directly with ESP-IDF 5.4.2. No floating board packages. Check these
+assumptions against the received unit before considering it supported.
+
+- SPI2 at 40 MHz, SD deselected on GPIO6. Brightness register 0x51 starts
+  at 0x60. The panel is write-only here. Successful transmission alone
+  cannot establish display operation.
+- AXP2101 at 0x34. J4 LCD_RESET runs through R16 to ALDO3. Use the
+  schematic table value of 3.0 V instead of the example setting of 3.3 V.
+  Leave charging, other rails and shutdown policy unchanged. No cell.
+- Touch at 0x5a is polled on the shared bus. GPIO5 interrupt is unused.
+  Check all corners, drag cancellation and axis direction. Verify release
+  reports have zero contacts and marker 0xab. Malformed frames cancel taps.
+- Key3 on GPIO10 is active low. Key2 drives PWRON and reaches GPIO18
+  through T1, active high. Both use a provisional 30 ms debounce. KEY
+  release enters Local or undoes one change. PWR release within 800 ms
+  requests touch lock or unlock. Leave GPIO9 BOOT available for recovery.
+
 ## Display memory
 
 A 480 × 480 RGB565 frame costs 460,800 bytes (450 KiB). The HP SRAM

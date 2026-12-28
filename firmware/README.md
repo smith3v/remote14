@@ -1,9 +1,10 @@
 # Firmware builds
 
-The smoke image initializes LVGL and logs over USB Serial/JTAG. Expect a
-blank panel. It does not start radios, microphones, scoring or storage.
-**Hardware unverified.** See [#4](https://github.com/smith3v/remote14/issues/4)
-and the [implementation plan](../docs/plan.md).
+The ESP32-C6 image runs the Local interface with USB Serial/JTAG logging.
+No network, phone, battery, SD card or pairing is required. Radios and
+microphones stay off. **Hardware unverified** until
+[#5](https://github.com/smith3v/remote14/issues/5). See the
+[board assumptions](../hardware/README.md) before flashing.
 
 ## Apple Silicon
 
@@ -29,11 +30,11 @@ make sim
 
 `make setup` initializes the pinned LVGL v9.2.2 submodule and installs
 CMake 3.31.6 and Ninja 1.13.2 in a Python virtual environment. It also
-installs the simulator runtime under the same tools directory. Repeat
+installs Node for generating the shared score font under the same tools directory. Repeat
 after changing the LVGL or tool versions. No ESP-IDF, account or board
 is required.
 
-`make test` runs the scoring tests and headless LVGL smoke test without
+`make test` runs the scoring and board input tests and headless LVGL smoke test without
 SDL. The simulator targets use an installed SDL2 or download the pinned
 source on first use. `make test-sim` runs the [Local scenario](#mac-simulator)
 with the dummy video driver. `make sim` opens the interactive window.
@@ -115,7 +116,7 @@ make monitor PORT=/dev/cu.usbmodemXXXX
 ```
 
 Pass the port explicitly each time. Flash rebuilds and checks the image.
-Look for `LVGL initialized. Display and input unavailable.` Exit with Ctrl+].
+Look for `Local ready. Radios off`. Exit with Ctrl+].
 If the application prevents connection, disconnect USB, hold BOOT while
 reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
 last known good build with the same layout, then reconnect without BOOT.
@@ -187,7 +188,7 @@ the system heap instead of reserving a separate static pool.
 
 For [#5](https://github.com/smith3v/remote14/issues/5), use the USB-only
 instructions above. Capture the startup and display samples, then repeat
-the following once the board adapters are present.
+the following on the target board.
 
 1. Record revision, commit, USB source, brightness and radio state. Save
    the idle sample after startup. Run 100 alternating taps with Undo,
