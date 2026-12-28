@@ -8,7 +8,7 @@ issues, pull requests and GitHub reviews. Prefer small, focused commits.
 - Read the [implementation plan](docs/plan.md) and the relevant issue
   before changing scope. Update the plan and affected design documents
   together when a decision changes. Keep implementation status in issues.
-- Preserve the dedicated scoring firmware. Local must work on a fresh
+- Preserve the dedicated scoring firmware. Offline must work on a fresh
   device without pairing, Wi-Fi, a phone or another board. Keep Score14
   integration deferred. Leave microphones disabled.
 - Use [operation](docs/operation.md), [connectivity](docs/connectivity.md)
@@ -22,7 +22,7 @@ issues, pull requests and GitHub reviews. Prefer small, focused commits.
   board drivers, storage and networking from the scoring core. Use one
   coordinator to order inputs and publish read-only snapshots. Keep
   blocking work out of the UI and input callbacks.
-- Preserve Home and Away identity when sides swap. Local totals never
+- Preserve Home and Away identity when sides swap. Offline totals never
   enter the Dash14 journal. A disconnected match retains its instance,
   game, session, confirmed baseline and pending events.
 - Persist an accepted Dash14 action before showing success. Retry the

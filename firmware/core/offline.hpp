@@ -31,7 +31,7 @@ struct Snapshot {
 };
 
 // One event-loop owner. Workers must marshal inputs onto that loop.
-class Local {
+class Offline {
 public:
     bool post(Input input);
     void drain(std::uint32_t now_ms);

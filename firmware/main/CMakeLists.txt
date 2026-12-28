@@ -1,5 +1,5 @@
 idf_component_register(
-    SRCS "main.cpp" "memory.cpp" "board.cpp" "panel.cpp" "../ui/view.cpp" "../core/local.cpp"
+    SRCS "main.cpp" "memory.cpp" "board.cpp" "panel.cpp" "../ui/view.cpp" "../core/offline.cpp"
     PRIV_INCLUDE_DIRS "../ui" "../core"
     PRIV_REQUIRES lvgl esp_timer esp_driver_gpio esp_driver_i2c esp_driver_spi esp_lcd)
 

@@ -7,7 +7,7 @@
 Dash14 stores confirmed match history and authorizes one controller at a
 time. Remote14 orders local inputs and displays a provisional score while
 it has pending work. Score14 displays the coordinator's latest snapshot and
-reports physical presses. In Local mode only the last two roles apply.
+reports physical presses. In Offline mode only the last two roles apply.
 
 Keep three counters separate. A board sequence identifies a press in a BLE
 session. A local revision orders display snapshots in that session. A server
@@ -31,14 +31,14 @@ sequenceDiagram
     R->>R: Retire E and retain later local inputs
 ```
 
-A touchscreen action enters the same path without a board sequence. Local
+A touchscreen action enters the same path without a board sequence. Offline
 mode updates only the counter and optional board. No server event is created.
 
 1. Serialize both inputs and validate the logical team and allowed action.
    Two distinct presses count twice, even if close together. A retransmitted
    press counts once. Keep the mapping from board session and sequence to
    the local action through reconnects.
-2. In Dash14 mode, durably record the action and deduplication identity before
+2. In Online mode, durably record the action and deduplication identity before
    acknowledging it or showing success. If storage is full or fails, stop
    accepting actions, show the error and keep existing entries. Never drop
    the oldest unconfirmed point.
@@ -56,8 +56,8 @@ mode updates only the counter and optional board. No server event is created.
 
 ## Losing connectivity
 
-**Wi-Fi or server outage.** Remain in Dash14 mode. Keep the teams and match
-identity visible with an offline badge and pending count. A baseline of
+**Wi-Fi or server outage.** Remain in Online mode. Keep the teams and match
+identity visible with a Disconnected indicator and pending count. A baseline of
 15–12 followed by Home, Away, Home, Home, Away produces 18–14 locally.
 The stream remains at 15–12 until replay. Preserve all five actions and
 their capture times. A final total cannot reproduce the game log.
@@ -102,4 +102,4 @@ events under a new session.
   100 ms. Report actual results separately.
 
 Before implementation, agree on queue capacity, clock uncertainty, permitted
-offline phase transitions, reconciliation UI and the versioned wire formats.
+phase transitions during outages, reconciliation UI and the versioned wire formats.

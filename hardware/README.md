@@ -50,7 +50,7 @@ assumptions against the received unit before considering it supported.
   reports have zero contacts and marker 0xab. Malformed frames cancel taps.
 - Key3 on GPIO10 is active low. Key2 drives PWRON and reaches GPIO18
   through T1, active high. Both use a provisional 30 ms debounce. KEY
-  release enters Local or undoes one change. PWR release within 800 ms
+  release enters Offline or undoes one change. PWR release within 800 ms
   requests touch lock or unlock. Leave GPIO9 BOOT available for recovery.
 
 ## Display memory
@@ -102,6 +102,6 @@ conflicting 230 mAh text entry. Its photo and 3.7 Wh rating support the
    compatibility question remains open.
 5. Record battery startup, USB removal, charging indication and shutdown
    in issue #6. In [#17](https://github.com/smith3v/remote14/issues/17),
-   measure Local and connected runtime separately. Include firmware commit,
+   measure Offline and Online runtime separately. Include firmware commit,
    brightness, sleep policy, network conditions, activity and elapsed time.
    Publish only anonymized results. Do not infer runtime from capacity alone.

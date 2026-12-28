@@ -8,7 +8,7 @@ help:
 	@echo "make sim           Iterate on the UI natively on Mac"
 	@echo "make setup-device  Install host tools and ESP-IDF for ESP32-C6"
 	@echo "make setup-qemu    Set up device tools and optional Espressif QEMU"
-	@echo "make test-qemu     Run the isolated ESP32-C6 Local smoke test"
+	@echo "make test-qemu     Run the isolated ESP32-C6 Offline smoke test"
 	@echo "make sim-qemu      Try the firmware on an emulated ESP32-C6"
 	@echo "make build         Build and check the C6 image"
 	@echo "make probe   PORT=...  Identify the chip and flash"

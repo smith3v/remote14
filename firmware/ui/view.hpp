@@ -1,6 +1,6 @@
 #pragma once
 
-#include "local.hpp"
+#include "offline.hpp"
 #include <lvgl.h>
 
 namespace remote14 {
@@ -25,7 +25,7 @@ public:
     void release(int x, int y);
     void cancel() { pressed_ = false; }
     void button(Button button);
-    Snapshot snapshot() const { return local_.snapshot(); }
+    Snapshot snapshot() const { return offline_.snapshot(); }
 
 private:
     void draw();
@@ -37,7 +37,7 @@ private:
     };
     static ScoreControls team(Rect card, Rect minus, const char *name, unsigned color, bool locked);
     void dispatch(Input input);
-    Local local_;
+    Offline offline_;
     Power power_ = Power::Unknown;
     unsigned percent_ = 0;
     bool dragged_ = false;

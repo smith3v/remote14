@@ -1,6 +1,6 @@
 # Firmware builds
 
-The ESP32-C6 image runs the Local interface with USB Serial/JTAG logging.
+The ESP32-C6 image runs the Offline interface with USB Serial/JTAG logging.
 No network, phone, battery, SD card or pairing is required. Radios and
 microphones stay off. **Hardware unverified** until
 [#5](https://github.com/smith3v/remote14/issues/5). See the
@@ -21,7 +21,7 @@ make help
 
 ### Choose a simulator
 
-Both windows show the same Local interface and use the same scoring code.
+Both windows show the same Offline interface and use the same scoring code.
 Choose based on what you want to check.
 
 | Task | One-time setup | Run |
@@ -62,7 +62,7 @@ is required.
 
 `make test` runs the scoring and board input tests and headless LVGL smoke test without
 SDL. The simulator targets use an installed SDL2 or download the pinned
-source on first use. `make test-sim` runs the [Local scenario](#mac-simulator)
+source on first use. `make test-sim` runs the [Offline scenario](#mac-simulator)
 with the dummy video driver. `make sim` opens the interactive window.
 
 ### ESP32-C6
@@ -115,7 +115,7 @@ The [headless project](qemu/CMakeLists.txt) uses the C6 toolchain and
 shares the startup loop, LVGL view, memory diagnostics and scoring core.
 Fake adapters supply USB status, inject touch coordinates and acknowledge
 display flushes. Each tap must produce a redraw and the expected screen
-and score. The scenario enters Local at 0–0, scores Home and Away,
+and score. The scenario enters Offline at 0–0, scores Home and Away,
 cancels reset at 1–1 and confirms reset back to 0–0.
 
 Inspect `firmware/build/qemu/uart.log` for `REMOTE14_QEMU_PASS`.
@@ -131,9 +131,9 @@ still require [physical USB checks](USB.md).
 ### Interactive C6 prototype
 
 After `make setup-qemu`, run `make sim-qemu` on Apple Silicon. The first
-build may download SDL2. Wait for the Local menu in the 480 × 480 window.
+build may download SDL2. Wait for the Offline menu in the 480 × 480 window.
 
-- Click Local and either score. Drag down on a score or click minus to
+- Click Offline and either score. Drag down on a score or click minus to
   subtract. Moving off a control cancels the gesture.
 - Return simulates KEY (start or Undo). L simulates PWR (lock or unlock).
   Use the on-screen reset and exit confirmations. Close the window to
@@ -170,7 +170,7 @@ in **ref** to test a different revision, even if it predates the workflow
 change. The manual run skips the C6 build. For example, from the CLI run
 
 ```sh
-gh workflow run firmware.yml --ref main -f ref=codex/local-ui
+gh workflow run firmware.yml --ref main -f ref=main
 ```
 
 ## Budgets
@@ -220,16 +220,16 @@ make monitor PORT=/dev/cu.usbmodemXXXX
 ```
 
 Pass the port explicitly each time. `make flash` rebuilds and checks the image.
-Look for `Local ready. Radios off`. Exit with Ctrl+].
+Look for `Offline ready. Radios off`. Exit with Ctrl+].
 If the application prevents connection, disconnect USB, hold BOOT while
 reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
 last known good build with the same layout, then reconnect without BOOT.
 A full flash rewrites OTA selection. Do not erase storage or use this
 procedure on provisioned hardware with pending work.
 
-## Local scoring core
+## Offline scoring core
 
-After `make test`, rerun the coordinator test with `firmware/build/host/local_test`.
+After `make test`, rerun the coordinator test with `firmware/build/host/offline_test`.
 The coordinator test does not link LVGL. The event loop posts commands
 in order and drains them before rendering. A full queue rejects the new
 command. The caller must handle rejection. The injected millisecond clock
@@ -242,7 +242,7 @@ The shortcuts below apply to the native simulator. For QEMU, see
 
 Run `make sim` after [host setup](#native-tests-and-simulator).
 
-Click Local or press Return (KEY) to start. Tap Home or Away to add
+Click Offline or press Return (KEY) to start. Tap Home or Away to add
 one. Swipe down at least 48 px inside a score or tap its minus control
 to subtract one. Each score ranges from 0 to 99. At zero the minus
 control is disabled. At 99 the card shows MAX and ignores taps but
@@ -259,7 +259,7 @@ active on the touchscreen.
 | L | Lock or unlock |
 | R / X | Request reset / exit |
 | Escape / Y | Cancel / confirm the open dialog |
-| W | Simulate Wi-Fi becoming available without leaving Local |
+| W | Simulate Wi-Fi becoming available without leaving Offline |
 
 Keys 1, 2 and 3 simulate USB only, unknown power and a 72% battery.
 Space pauses or resumes the LVGL clock. Period advances it by 100 ms
@@ -299,7 +299,7 @@ the following on the target board.
 
 1. Record revision, commit, USB source, brightness and radio state. Save
    the idle sample after startup. Run 100 alternating taps with Undo,
-   cancel then confirm reset, leave and reenter Local. Record samples
+   cancel then confirm reset, leave and reenter Offline. Record samples
    during activity and after 30 seconds idle.
 2. Repeat five times per boot and across three cold boots. All values
    are bytes. DMA is a subset of internal memory. The strips and task
