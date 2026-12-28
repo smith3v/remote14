@@ -81,7 +81,7 @@ gh workflow run firmware.yml --ref main -f ref=codex/local-ui
 
 CI publishes `build/c6/size.txt` as **esp32c6-size**. Compare static RAM
 and code in RAM with the 512 KiB HP SRAM ceiling. No PSRAM is available.
-The report excludes runtime allocations such as stacks and DMA buffers.
+The report separates static usage from the dynamic display allocation.
 See [#24](https://github.com/smith3v/remote14/issues/24) for device measurements.
 
 The [16 MiB layout](partitions.csv) reserves the first 64 KiB for bootloader,
@@ -172,3 +172,37 @@ Native tests with the simulator disabled skip font generation.
 GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
 CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure
 with `-DREMOTE14_SIM=OFF` for the standalone native tests.
+
+## USB memory measurements
+
+Run `make build` to reproduce the CI size report. The linker accounts for
+code in RAM, initialized data and BSS together in DIRAM. Its usable region
+can be smaller than 512 KiB due to cache and system reservations. The
+build checks that even the smaller region has room for static usage,
+the 8,192-byte main stack and two dynamically allocated, 16-byte aligned
+480 × 32 RGB565 strips (61,440 bytes total, internal byte-addressable
+DMA memory). This is a necessary lower bound. FreeRTOS tasks, allocator
+metadata, driver queues and DMA descriptors also need space. LVGL uses
+the system heap instead of reserving a separate static pool.
+
+For [#5](https://github.com/smith3v/remote14/issues/5), use the USB-only
+instructions above. Capture the startup and display samples, then repeat
+the following once the board adapters are present.
+
+1. Record revision, commit, USB source, brightness and radio state. Save
+   the idle sample after startup. Run 100 alternating taps with Undo,
+   cancel then confirm reset, leave and reenter Local. Record samples
+   during activity and after 30 seconds idle.
+2. Repeat five times per boot and across three cold boots. All values
+   are bytes. DMA is a subset of internal memory. The strips and task
+   stacks already reduce free memory. Never subtract them again.
+   Minimum heap sums per-region low points. Main stack minimum unused
+   is the lifetime high-water reading for the UI task.
+3. Investigate declining idle free bytes, shrinking largest blocks at
+   stable free bytes, allocation failures or stack exhaustion before
+   proceeding. Compare worst minima and largest blocks with the next
+   required allocations and measured variability before setting margins.
+   No device thresholds are established yet. Keep only sanitized readings.
+
+Repeat with setup (#10), TLS reconnects (#11) and OTA (#18), adding
+stack samples for new workers and recording network conditions.
