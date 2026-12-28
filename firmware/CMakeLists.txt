@@ -1,6 +1,9 @@
 cmake_minimum_required(VERSION 3.16)
 set(EXTRA_COMPONENT_DIRS "vendor/lvgl")
 set(COMPONENTS main)
+if(DEFINED ENV{REMOTE14_COMMIT})
+    string(SUBSTRING "$ENV{REMOTE14_COMMIT}" 0 12 PROJECT_VER)
+endif()
 include($ENV{IDF_PATH}/tools/cmake/project.cmake)
 project(remote14)
 

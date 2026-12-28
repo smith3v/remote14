@@ -68,6 +68,10 @@ installed tools and any future `build/qemu` output.
 Pull requests and pushes
 to main run the host tests on Ubuntu and the C6 script in
 `espressif/idf:v5.4.2`. New runs supersede older runs on the same PR.
+Both jobs use the PR head commit or the pushed main commit. After host
+and SDL checks pass, the C6 job publishes **remote14-esp32c6-<SHA>**.
+Download it from the successful run and follow [USB.md](USB.md) to
+verify and flash that exact build. A merge creates a new main candidate.
 
 For a Mac check, open **Actions → Firmware → Run workflow** and leave
 the workflow branch on `main`. Optionally enter a branch, tag or commit
@@ -80,7 +84,7 @@ gh workflow run firmware.yml --ref main -f ref=codex/local-ui
 
 ## Budgets
 
-CI publishes `build/c6/size.txt` as **esp32c6-size**. Compare static RAM
+CI includes `build/c6/size.txt` in the USB bundle. Compare static RAM
 and code in RAM with the 512 KiB HP SRAM ceiling. No PSRAM is available.
 The report separates static usage from the dynamic display allocation.
 See [#24](https://github.com/smith3v/remote14/issues/24) for device measurements.

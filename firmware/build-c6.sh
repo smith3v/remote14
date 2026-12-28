@@ -18,3 +18,6 @@ idf.py -B build/c6 build
 idf.py -B build/c6 size | tee build/c6/size.txt
 python -m esp_idf_size.ng --format json2 build/c6/remote14.map > build/c6/size.json
 python check_build.py | tee -a build/c6/size.txt
+if [[ -n "${REMOTE14_COMMIT:-}" ]]; then
+    python bundle.py "$REMOTE14_COMMIT"
+fi
