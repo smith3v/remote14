@@ -30,6 +30,8 @@ flowchart TD
 
 ## Project guide
 
+- [Choose a simulator on Mac](firmware/README.md#choose-a-simulator). Use `make sim`
+  for quick layout changes and `make sim-qemu` to try the firmware on an emulated ESP32-C6.
 - [Implementation plan](docs/plan.md) defines v1 scope, dependencies and exit criteria.
 - [Hardware specification](hardware/README.md) records the board, battery and compatibility checks.
 - [Repository guide](AGENTS.md) covers development and verification.

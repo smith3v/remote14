@@ -19,6 +19,32 @@ cd remote14
 make help
 ```
 
+### Choose a simulator
+
+Both windows show the same Local interface and use the same scoring code.
+Choose based on what you want to check.
+
+| Task | One-time setup | Run |
+| --- | --- | --- |
+| Iterate on fonts, spacing, colors or gestures. Simulate power and Wi-Fi status or pause the UI clock. | `make setup` | [`make sim`](#mac-simulator) |
+| Try a scoring session with the firmware running under ESP-IDF and FreeRTOS on an emulated ESP32-C6. | `make setup-qemu` | [`make sim-qemu`](#interactive-c6-prototype) |
+
+The native simulator skips the firmware build. QEMU boots a separate
+C6 image with simulated peripherals. To use both, run `make setup-qemu`
+once. It includes `make setup`.
+
+**Automated checks**
+
+- `make test-sim` runs the native UI regression suite used in CI, including
+  score layout checks from 0 to 99, Undo, lock and navigation.
+- [`make test-qemu`](#optional-esp32-c6-smoke-test) boots the emulated C6
+  and checks scoring and reset with scripted taps.
+- `make sim-qemu BENCH=1` measures the interactive simulator's response
+  to synthetic taps in a hidden window.
+
+Use the [USB checklist](USB.md) for physical touch accuracy, button
+debounce, display timing and actual memory headroom.
+
 ### Native tests and simulator
 
 ```sh
@@ -210,6 +236,9 @@ command. The caller must handle rejection. The injected millisecond clock
 timestamps accepted changes without imposing a scoring delay.
 
 ## Mac simulator
+
+The shortcuts below apply to the native simulator. For QEMU, see
+[interactive C6 controls](#interactive-c6-prototype).
 
 Run `make sim` after [host setup](#native-tests-and-simulator).
 
