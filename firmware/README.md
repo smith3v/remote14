@@ -60,7 +60,7 @@ installs Node for generating the shared score font under the same tools director
 after changing the LVGL or tool versions. No ESP-IDF, account or board
 is required.
 
-`make test` runs the scoring, board input, peripheral startup and headless
+`make test` runs the scoring, Wi-Fi policy, board input, peripheral startup and headless
 LVGL tests without SDL. The startup test exercises the firmware sequence
 with simulated registers. It checks the AXP2101 ID, preserved rail bits,
 write verification, reset delays and the order of QSPI, display and touch.
@@ -127,7 +127,15 @@ display flushes. Each tap must produce a redraw and the expected screen
 and score. The scenario enters Offline at 0–0, scores Home and Away,
 cancels reset at 1–1 and confirms reset back to 0–0.
 
-Inspect `firmware/build/qemu/uart.log` for `REMOTE14_QEMU_PASS`.
+Before the first tap, the guest runs the same [Wi-Fi scenario](tests/wifi_scenario.cpp)
+as the native tests. It uses synthetic scans, an in-memory store, simulated
+time and injected connection results. It checks profile lifetime, capacity,
+open network approval, portal fallback to a phone and bounded retries.
+Recreating the profile manager simulates a restart. This does not exercise
+the radio, driver persistence, encrypted NVS or real HTTPS.
+
+Inspect `firmware/build/qemu/uart.log` for `REMOTE14_WIFI_PASS` followed by
+`REMOTE14_QEMU_PASS`.
 The test fails on a scenario error, a repeated startup marker, an early
 exit or a 20-second UART timeout after launch. Flash writes use a disposable
 snapshot of the 16 MiB image. No USB port is opened.

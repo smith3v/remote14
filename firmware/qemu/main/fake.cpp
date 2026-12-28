@@ -3,6 +3,8 @@
 #include <cstdlib>
 #include <iterator>
 
+bool wifi_scenario();
+
 namespace remote14 {
 namespace {
 unsigned flushes;
@@ -28,6 +30,11 @@ constexpr Tap scenario[] = {
 esp_err_t start_board(lv_display_t *display)
 {
     puts("REMOTE14_QEMU_START");
+    if (!wifi_scenario()) {
+        puts("REMOTE14_QEMU_FAIL");
+        abort();
+    }
+    puts("REMOTE14_WIFI_PASS");
     lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *, uint8_t *) {
         ++flushes;
         lv_display_flush_ready(d);
