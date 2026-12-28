@@ -7,28 +7,35 @@ procedure rewrites the partition table, bootloader, application and OTA
 selection. Never use on a provisioned device or one with pending actions.
 
 Use the artifact from a successful Firmware run in smith3v/remote14.
-Compare COMMIT to the intended GitHub revision. Checksums detect damaged
-downloads, they do not authenticate the publisher. Keep directories intact.
-On Apple Silicon run `make setup-device` once from the matching repository
-checkout. Then in the extracted artifact directory use the ESP-IDF venv.
+Extract the ZIP and keep the directories intact. Run these commands from
+the repository root on Apple Silicon. Replace the sample directory and
+port with your own. Quote paths containing spaces.
 
 ```sh
-cat COMMIT
-shasum -a 256 -c SHA256SUMS
+make verify-bundle BUNDLE="$HOME/Downloads/remote14-esp32c6-SHA"
+```
+
+Compare the printed commit to the intended GitHub revision. Checksums
+detect damage, they do not authenticate the publisher. Verification
+needs only Python 3.9+ with its standard library. For device access run
+`make setup-device` once from the matching checkout, then connect USB.
+
+```sh
 ls /dev/cu.usbmodem*
-PY="${REMOTE14_HOME:-$HOME/esp/remote14-tools}/python_env/idf5.4_py3.14_env/bin/python"
-PORT=/dev/cu.usbmodemXXXX
-"$PY" -m esptool --port "$PORT" flash_id
+make probe PORT=/dev/cu.usbmodemXXXX
 ```
 
-Replace the port with the newly attached device. Stop on any error or
-mismatch. Verify ESP32-C6 and 16 MB before writing. Use the generated
-arguments exactly. Do not rebuild or run make flash for this test.
+Stop on any error or mismatch. Confirm ESP32-C6 and 16 MB before writing.
 
 ```sh
-"$PY" -m esptool --chip esp32c6 --port "$PORT" write_flash @flash_args
-"$PY" -m esp_idf_monitor --target esp32c6 --port "$PORT" --baud 115200
+make flash-bundle BUNDLE="$HOME/Downloads/remote14-esp32c6-SHA" PORT=/dev/cu.usbmodemXXXX
+make monitor PORT=/dev/cu.usbmodemXXXX
 ```
+
+`flash-bundle` verifies a private copy and writes its four images using
+the generated arguments. It never rebuilds. `make flash` builds locally
+and is unsuitable for testing a specific CI artifact. The serial monitor
+runs at 115200 baud without a local build or ELF for symbol decoding.
 
 Exit with Ctrl+]. For recovery disconnect USB, hold BOOT, reconnect,
 release BOOT and identify the port again. Repeat the checks with a known

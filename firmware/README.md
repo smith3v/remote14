@@ -106,6 +106,15 @@ across upgrade and rollback.
 
 ## First USB flash and recovery
 
+For the first test use the [CI bundle procedure](USB.md). From the repository
+root, `make verify-bundle BUNDLE=path/to/extracted-directory` prints the SHA
+and checks all nine files and the flash layout offline. After checking the
+board and running `make probe`, use `make flash-bundle BUNDLE=path/to/extracted-directory PORT=...`
+to repeat verification and write that build. Relative paths start at the
+repository root. `make monitor PORT=...` works without a local build.
+
+### Flashing local source changes
+
 Use only a fresh development board. Follow the [hardware checks](../hardware/README.md)
 and [#5](https://github.com/smith3v/remote14/issues/5). Leave the cell disconnected.
 Confirm the board revision and USB data cable. Identify the new port with
@@ -119,7 +128,7 @@ make flash PORT=/dev/cu.usbmodemXXXX
 make monitor PORT=/dev/cu.usbmodemXXXX
 ```
 
-Pass the port explicitly each time. Flash rebuilds and checks the image.
+Pass the port explicitly each time. `make flash` rebuilds and checks the image.
 Look for `Local ready. Radios off`. Exit with Ctrl+].
 If the application prevents connection, disconnect USB, hold BOOT while
 reconnecting USB, then release BOOT. Recheck the port and chip. Flash the
