@@ -4,7 +4,7 @@
 
 ## Configure without an app
 
-1. Offer setup on first use when no profiles exist. Keep Local immediately
+1. Offer setup on first use when no profiles exist. Keep Offline immediately
    available. Later, start setup explicitly from Settings. An outage during a
    match must never open the configuration network.
 2. Start a temporary password-protected SoftAP with a unique device suffix
@@ -50,7 +50,7 @@ for automatic use. Never downgrade a protected profile to an open one.
   action. Switching SSIDs cannot fix revoked authorization.
 - Retry the current link twice, try each alternative once per pass, then
   back off. Initial budgets are eight seconds for connection, three seconds
-  for the API probe and 30 seconds between offline scans. Tune on hardware.
+  for the API probe and 30 seconds between scans while disconnected. Tune on hardware.
   Stay on a healthy link during play, even if a preferred SSID reappears.
 - Keep the coordinator running during scans. Test with BLE active and limit
   scanning if it delays board input. Show pending changes throughout failover.

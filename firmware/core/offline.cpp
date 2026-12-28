@@ -1,14 +1,14 @@
-#include "local.hpp"
+#include "offline.hpp"
 
 namespace remote14 {
-bool Local::post(Input input)
+bool Offline::post(Input input)
 {
     if (count_ == pending_.size()) return false;
     pending_[count_++] = input;
     return true;
 }
 
-void Local::drain(std::uint32_t now_ms)
+void Offline::drain(std::uint32_t now_ms)
 {
     for (unsigned i = 0; i < count_; ++i) {
         if (apply(pending_[i])) state_.changed_at_ms = now_ms;
@@ -16,7 +16,7 @@ void Local::drain(std::uint32_t now_ms)
     count_ = 0;
 }
 
-bool Local::apply(Input input)
+bool Offline::apply(Input input)
 {
     auto &s = state_;
     const auto action = input.action;

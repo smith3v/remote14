@@ -23,7 +23,7 @@ extern "C" void app_main()
     sample_memory("display");
     ESP_LOGI("remote14", "Starting AXP2101, GPIO, CST9220 and CO5300");
     if (start_board() != ESP_OK || start_panel(display) != ESP_OK) {
-        ESP_LOGE("remote14", "Board initialization failed. Local unavailable");
+        ESP_LOGE("remote14", "Board initialization failed. Offline unavailable");
         sample_memory("failed");
         return;
     }
@@ -31,7 +31,7 @@ extern "C" void app_main()
     view.start();
     read_power(view);
     lv_timer_handler();
-    ESP_LOGI("remote14", "Local ready. Radios off");
+    ESP_LOGI("remote14", "Offline ready. Radios off");
     sample_memory("menu");
     uint32_t power_at = lv_tick_get(), sampled = power_at;
     while (true) {

@@ -140,14 +140,20 @@ void smoke()
     };
     auto check = [](unsigned home, unsigned away) {
         auto s = view.snapshot();
-        require(s.page == Page::Counter && s.home == home && s.away == away, "Local totals");
+        require(s.page == Page::Counter && s.home == home && s.away == away, "Offline totals");
     };
+    auto *screen = lv_screen_active();
+    require(count_labels(screen, "Offline") == 1 && count_labels(screen, "Standalone counter") == 1,
+            "Offline menu entry");
+    require(count_labels(screen, "Online") == 1 && count_labels(screen, "Connected match") == 1 &&
+            count_labels(screen, "Settings") == 1 && count_labels(screen, "Unavailable") == 2,
+            "Unavailable Online and Settings entries");
     tap(140, 300);
     require(view.snapshot().page == Page::Menu, "Disabled mode");
     tap(180, 180);
     check(0, 0);
     render();
-    auto *screen = lv_screen_active();
+    require(count_labels(screen, "OFFLINE") == 1, "Offline header");
     require(count_labels(screen, "-1", true) == 2, "Both corrections disabled at zero");
     flushed = 0;
     tap(110, 150);
@@ -219,6 +225,8 @@ void smoke()
     key(SDLK_s);
     key(SDLK_w);
     check(98, 98);
+    require(count_labels(screen, "OFFLINE") == 1 &&
+            count_labels(screen, "Wi-Fi available") == 1, "Wi-Fi does not change mode");
     tap(240, 420);
     require(view.snapshot().locked, "Lock");
     tap(100, 160);
@@ -233,6 +241,7 @@ void smoke()
     check(98, 98);
     tap(80, 420);
     require(view.snapshot().page == Page::Leave, "Exit prompt");
+    require(count_labels(screen, "Exit Offline?") == 1, "Offline exit warning");
     key(SDLK_ESCAPE);
     check(98, 98);
     key(SDLK_r);

@@ -9,7 +9,7 @@ explain the behavior. A milestone is complete when its checks have evidence.
 
 [Tracking epic #1](https://github.com/smith3v/remote14/issues/1) · [Hardware and battery checks](../hardware/README.md)
 
-**First deliverable:** a flashable ESP32-C6 build of the Local counter before
+**First deliverable:** a flashable ESP32-C6 build of the Offline counter before
 the board arrives. Use the same scoring core and LVGL screens on the Mac
 and on the device. Only the adapters change. Keep test images and the board
 artifact clearly separated.
@@ -23,12 +23,12 @@ artifact clearly separated.
    on the host without ESP-IDF or a display. Run LVGL in a 480 × 480 SDL
    window with mouse, keyboard, simulated time and fake power readings.
    Begin integrating the real board adapters for [#23](https://github.com/smith3v/remote14/issues/23) in parallel.
-3. [#8](https://github.com/smith3v/remote14/issues/8) Connect the shared screens to the coordinator. Show Local,
-   Dash14 and Settings with unavailable actions visibly disabled. From a
-   fresh start, select Local without setup. Show LOCAL, Home and Away at
+3. [#8](https://github.com/smith3v/remote14/issues/8) Connect the shared screens to the coordinator. Show Offline,
+   Online and Settings with unavailable actions visibly disabled. From a
+   fresh start, select Offline without setup. Show OFFLINE, Home and Away at
    0–0. Exercise independent scoring within 0–99, correction, one-step
    undo of additions and subtractions, rapid input, lock, exit warning
-   and reset cancellation. One gesture produces one action. Local never
+   and reset cancellation. One gesture produces one action. Offline never
    creates sets, match history or pending uploads.
 4. [#24](https://github.com/smith3v/remote14/issues/24) Start the SRAM budget after #4. Use partial rendering without
    PSRAM, record static memory use and integrate heap and stack diagnostics
@@ -39,7 +39,7 @@ artifact clearly separated.
 
 **Optional emulator test** [#22](https://github.com/smith3v/remote14/issues/22) Use the
 [separate QEMU project](../firmware/README.md#optional-esp32-c6-smoke-test)
-for C6 startup and Local scoring with synthetic input. Use the optional
+for C6 startup and Offline scoring with synthetic input. Use the optional
 [interactive prototype](../firmware/README.md#interactive-c6-prototype)
 from [#35](https://github.com/smith3v/remote14/issues/35) to try the same
 guest UI with a mouse and keyboard. Keep the emulator
@@ -64,13 +64,13 @@ USB data cable. Flash the exact v0.1 candidate, capture boot output and
 confirm access to recovery mode. Replay the Mac scenarios. Check display
 orientation, all touch corners, KEY debounce, power button behavior,
 wake, lock, accidental taps and readable USB-only status. Power cycle
-and verify a fresh Local counter starts at 0–0 without provisioning.
+and verify a fresh Offline counter starts at 0–0 without provisioning.
 
-Record the #24 memory baseline after boot and repeated Local scenarios.
+Record the #24 memory baseline after boot and repeated Offline scenarios.
 Repeat these measurements during setup, HTTPS reconnects and OTA as those
 features land. Keep these later workloads out of the USB milestone.
 
-**Done when** the Local flow works on the physical board over USB and
+**Done when** the Offline flow works on the physical board over USB and
 the tested commit, hardware revision, power source and results are recorded.
 Fix and retest any board-specific failures. Proceed to Wi-Fi immediately.
 
@@ -93,7 +93,7 @@ v0.2, provisioning, pairing, staged match control or recovery development.
 Start profile and failover policy tests on the Mac with fake scan results,
 clock, storage and API responses once their dependencies are ready. Verify
 actual Wi-Fi, encrypted storage and phone setup on USB after #5. Keep the
-initial Local image independent of network initialization.
+initial Offline image independent of network initialization.
 
 1. [#9](https://github.com/smith3v/remote14/issues/9) Manage prioritized saved profiles and RAM-only **Use once**
    credentials. Support known open networks by explicit approval.
@@ -143,7 +143,8 @@ restores the owner's controls. Missing heartbeats alone never release them.
 **Done when** a power cut after a lost response produces one recorded point
 on retry. Five pending actions from 15–12 converge to 18–14 in the documented
 rehearsal. Repeat with takeover midway. Stop on lost authority and retain
-the unresolved suffix. Dash14 offline stays distinct from Local.
+the unresolved suffix. An interrupted Online match stays in Online mode.
+Show connection status separately.
 
 ### v0.7 · Operational readiness
 
@@ -169,7 +170,7 @@ official score. Record defects and release risks without personal data.
 risks. Publish versioned firmware, verification steps, compatibility notes
 and an operator guide.
 
-**Done when** a fresh device can run Local and complete a Dash14 game
+**Done when** a fresh device can run Offline and complete an Online game on Dash14
 using the guide, without a development environment or external scoreboard.
 
 ## Deferred decisions

@@ -15,7 +15,7 @@ struct Tap {
 
 // Touch coordinates exercise the same hit testing and coordinator as the board.
 constexpr Tap scenario[] = {
-    {100, 180, Page::Counter, 0, 0}, // Start Local
+    {100, 180, Page::Counter, 0, 0}, // Start Offline
     {100, 180, Page::Counter, 1, 0}, // Home
     {350, 180, Page::Counter, 1, 1}, // Away
     {400, 420, Page::Reset,   1, 1},

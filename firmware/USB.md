@@ -44,10 +44,10 @@ good bundle of the same layout. Reconnect without BOOT. Do not erase flash.
 ## First USB session (#5)
 
 - Save sanitized boot output, including the 12-character version prefix,
-  startup memory samples and "Local ready. Radios off". Record full SHA,
+  startup memory samples and "Offline ready. Radios off". Record full SHA,
   revision, USB source, brightness (0x60) and radio state. Stop on errors.
 - Check colors, orientation, clipping, touch corners and release. Start
-  Local at 0–0. Alternate taps, swipe down, try minus at zero, KEY Undo,
+  Offline at 0–0. Alternate taps, swipe down, try minus at zero, KEY Undo,
   short PWR lock, blocked taps and unlock. Verify one action per release.
 - Cancel and confirm reset and exit. Check USB status and recovery mode.
   Power cycle and verify a fresh 0–0 without provisioning.

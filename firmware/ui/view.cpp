@@ -7,7 +7,7 @@ namespace remote14 {
 namespace {
 constexpr unsigned night = 0x101923, mint = 0x64ecc3, white = 0xf3f7fa;
 constexpr unsigned slate = 0x21303f, muted = 0x9cadbd;
-constexpr Rect local{24, 132, 432, 112};
+constexpr Rect offline{24, 132, 432, 112};
 
 lv_obj_t *tile(Rect r, unsigned color)
 {
@@ -79,7 +79,7 @@ void View::draw()
     auto *root = lv_screen_active();
     lv_obj_clean(root);
     lv_obj_set_style_bg_color(root, lv_color_hex(night), 0);
-    label(root, s.page == Page::Menu ? "REMOTE 14" : "LOCAL", mint,
+    label(root, s.page == Page::Menu ? "REMOTE 14" : "OFFLINE", mint,
           &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 20, 20);
     wifi_ = label(root, "", muted, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, 26);
     status_ = label(root, "", white, LV_FONT_DEFAULT, LV_ALIGN_TOP_RIGHT, -20, 26);
@@ -87,13 +87,15 @@ void View::draw()
     network(network_);
     if (s.page == Page::Menu) {
         label(root, "Choose a mode", white, &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 24, 78);
-        auto *card = tile(local, mint);
-        label(card, "Local", night, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24, -12);
+        auto *card = tile(offline, mint);
+        label(card, "Offline", night, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24, -12);
         label(card, "Standalone counter", night, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
         label(card, LV_SYMBOL_RIGHT, night, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -26);
         for (int i = 0; i < 2; ++i) {
             auto *row = tile({24, 260 + 98 * i, 432, 82}, slate);
-            label(row, i ? "Settings" : "Dash14", muted, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24);
+            label(row, i ? "Settings" : "Online", muted, &lv_font_montserrat_24,
+                  LV_ALIGN_LEFT_MID, 24, i ? 0 : -12);
+            if (!i) label(row, "Connected match", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
             label(row, "Unavailable", muted, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
         }
     } else if (s.page == Page::Counter) {
@@ -111,7 +113,7 @@ void View::draw()
         }
     } else {
         const bool exiting = s.page == Page::Leave;
-        label(root, exiting ? "Exit Local?" : "Reset scores?", white,
+        label(root, exiting ? "Exit Offline?" : "Reset scores?", white,
               &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 110);
         auto *summary = label(root, "", mint, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, 170);
         lv_label_set_text_fmt(summary, "Home  %u     /     Away  %u", s.home, s.away);
@@ -146,8 +148,8 @@ void View::dispatch(Input input)
         (input.action == Action::Subtract && score == 0)) return;
 
     // This view owns the queue and drains it after every logical input.
-    if (!local_.post(input)) return;
-    local_.drain(lv_tick_get());
+    if (!offline_.post(input)) return;
+    offline_.drain(lv_tick_get());
     const auto after = snapshot();
     if (before.page != after.page || before.locked != after.locked) draw();
     else if (before.home != after.home) home_.update(after.home);
@@ -184,7 +186,7 @@ void View::release(int x, int y)
     auto hit = [&](Rect r) { return r.contains(x_, y_) && r.contains(x, y); };
     const auto s = snapshot();
     if (s.page == Page::Menu) {
-        if (hit(local)) dispatch({Action::Start});
+        if (hit(offline)) dispatch({Action::Start});
     } else if (s.page != Page::Counter) {
         if (hit(back)) dispatch({Action::Cancel});
         else if (hit(confirm)) dispatch({Action::Confirm});

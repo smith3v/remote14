@@ -4,14 +4,14 @@
 
 ## At the court
 
-Show **Local**, **Dash14** and **Settings** on startup. If an interrupted
+Show **Offline**, **Online** and **Settings** on startup. If an interrupted
 Dash14 session exists, first offer to resume it with its match identity,
 last known score and pending count. Keep the queue if recovery is deferred.
-Never attach it to a new match or mix it with Local.
+Never attach it to a new match or mix it with Offline.
 
-### Local counter
+### Offline counter
 
-Always show **LOCAL**, **Home** and **Away** in text. Start a new counter
+Always show **OFFLINE**, **Home** and **Away** in text. Start a new counter
 at 0–0. Each team scores independently from 0 to 99. Disable subtraction
 at 0 and addition at 99. A downward swipe still subtracts at 99.
 Ask before clearing both scores. There are no sets, winners, team setup,
@@ -19,15 +19,18 @@ match history or later server uploads. Joining Wi-Fi changes nothing.
 A future linked board could mirror both totals and submit button presses.
 Leaving a counter must make clear that its totals will be discarded.
 
-Local Undo restores the previous score of the last team whose total
+Offline Undo restores the previous score of the last team whose total
 changed, once. It reverses either +1 or −1. A second Undo does nothing.
 Locking, canceling a dialog and attempts to exceed either limit preserve
 Undo. Confirming reset or exit clears it.
 
-### Dash14 match
+### Online match
 
-1. Plan the match in Telegram. Select Dash14, connect to the configured
-   instance and preview the current teams, set and score. If no match exists,
+Keep **ONLINE** visible during outages. Show **Disconnected**, **Reconnecting**
+or **Syncing** separately, along with the number of pending actions.
+
+1. Plan the match in Telegram. Select Online, connect to the configured
+   Dash14 instance and preview the current teams, set and score. If no match exists,
    direct the operator to the bot. Pairing alone grants no control.
 2. Choose **Take control**. Enable scoring only after the server confirms the
    claim and supplies a baseline. Show the device name in Telegram.
@@ -43,14 +46,14 @@ Undo. Confirming reset or exit clears it.
 
 Use two large score targets on the 480 × 480 display. Keep the mode, battery,
 Wi-Fi, server sync and BLE status distinct. Show set number and sets won in
-Dash14 mode. Use text as well as color for failures. A linked board can be
+Online mode. Use text as well as color for failures. A linked board can be
 current even while the stream is behind.
 
 | Input | Proposed result |
 | --- | --- |
 | Tap a team's score | Add one point to that team |
 | Swipe down within a team | Subtract one point, without also firing a tap |
-| User button (KEY) | Undo the latest Local score change or the last eligible point in a Dash14 set |
+| User button (KEY) | Undo the latest Offline score change or the last eligible point in a Dash14 set |
 | Swipe up | Open actions appropriate to the current mode |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
