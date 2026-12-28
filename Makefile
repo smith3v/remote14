@@ -1,4 +1,4 @@
-.PHONY: help setup setup-device test test-sim sim build probe flash monitor clean verify-bundle flash-bundle
+.PHONY: help setup setup-device test test-sim sim build probe flash monitor clean verify-bundle flash-bundle setup-qemu test-qemu
 .NOTPARALLEL:
 
 help:
@@ -7,19 +7,24 @@ help:
 	@echo "make test-sim      Run the headless simulator scenario"
 	@echo "make sim           Launch the Mac simulator"
 	@echo "make setup-device  Install host tools and ESP-IDF for ESP32-C6"
+	@echo "make setup-qemu    Set up device tools and optional Espressif QEMU"
+	@echo "make test-qemu     Run the isolated ESP32-C6 Local smoke test"
 	@echo "make build         Build and check the C6 image"
 	@echo "make probe   PORT=...  Identify the chip and flash"
 	@echo "make flash   PORT=...  Build and flash the C6 image"
 	@echo "make verify-bundle BUNDLE=...  Check an extracted CI bundle"
 	@echo "make flash-bundle BUNDLE=... PORT=...  Verify and write without rebuilding"
 	@echo "make monitor PORT=...  Open the serial monitor"
-	@echo "make clean         Remove generated host, sim and C6 builds"
+	@echo "make clean         Remove generated host, sim, C6 and QEMU builds"
 
 setup:
 	@bash firmware/scripts/tools.sh setup
 
 setup-device: setup
 	@bash firmware/scripts/tools.sh setup-device
+
+setup-qemu: setup-device
+	@bash firmware/scripts/tools.sh setup-qemu
 
 probe flash flash-bundle monitor: check-port
 
@@ -31,8 +36,8 @@ check-bundle:
 check-port:
 	@test "$(origin PORT)" = "command line" && test -n "$$PORT" || { echo "Pass PORT=/dev/cu.usbmodemXXXX on the make command line" >&2; exit 1; }
 
-test test-sim sim build probe flash monitor verify-bundle flash-bundle:
+test test-sim test-qemu sim build probe flash monitor verify-bundle flash-bundle:
 	@bash firmware/scripts/tools.sh $@
 
 clean:
-	rm -rf firmware/build/host firmware/build/sim firmware/build/c6
+	rm -rf firmware/build/host firmware/build/sim firmware/build/c6 firmware/build/qemu

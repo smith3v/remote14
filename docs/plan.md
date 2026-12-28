@@ -37,9 +37,10 @@ artifact clearly separated.
    CST9220, GPIO and AXP2101 adapters. Support USB-only startup with no
    cell, SD card, Wi-Fi or pairing. Show unavailable battery data honestly.
 
-**Optional investigation** [#22](https://github.com/smith3v/remote14/issues/22) Check whether the pinned Espressif QEMU
-supports an ESP32-C6 machine before attempting a separate boot test.
-Neither the investigation nor its outcome blocks the board build or USB checks.
+**Optional emulator test** [#22](https://github.com/smith3v/remote14/issues/22) Use the
+[separate QEMU project](../firmware/README.md#optional-esp32-c6-smoke-test)
+for C6 startup and Local scoring with synthetic input. Keep the emulator
+independent of CI, release packaging and the physical USB checks.
 
 **Done when** host tests and simulator scenarios pass and CI produces a
 board-specific bundle from the same commit. Include all required images,
@@ -50,7 +51,7 @@ serial monitoring and recovery. Keep binaries out of Git. Include the memory rep
 | --- | --- | --- |
 | Native C++ tests | State transitions and deterministic failure cases | No rendering or device timing |
 | [LVGL with SDL](https://github.com/lvgl/lvgl/blob/master/docs/src/integration/pc/macos.mdx) | Shared UI, hit targets, navigation and gesture handling | Pointer input approximates touch |
-| [Espressif QEMU](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) (optional) | Startup and serial assertions only if C6 support is verified | A different RISC-V machine cannot validate C6 firmware |
+| [Espressif QEMU](https://github.com/espressif/esp-toolchain-docs/blob/main/qemu/README.md) (optional) | ESP32-C6 startup, synthetic taps and serial assertions | A different RISC-V machine cannot validate C6 firmware |
 | ESP32-C6 cross-build | Target code links and fits the partition layout | Only hardware establishes actual operation |
 
 ### v0.2 · First session with the board, over USB-C

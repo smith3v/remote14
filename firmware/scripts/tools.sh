@@ -11,6 +11,7 @@ case "$action" in
 esac
 cd "$(dirname "$0")/.."
 root=${REMOTE14_HOME:-"$HOME/esp/remote14-tools"}
+qemu="$root/qemu-esp-9.2.2-20261109"
 host="$root/build-tools"
 node_version=v24.24.0
 node_package="node-$node_version-darwin-arm64"
@@ -97,12 +98,14 @@ case "$action" in
         fi
         ctest --test-dir build/sim -R '^simulator$' --output-on-failure --no-tests=error
         ;;
-    build|probe|flash|monitor|flash-bundle)
+    setup-qemu) bash qemu/setup.sh "$qemu" ;;
+    build|probe|flash|monitor|flash-bundle|test-qemu)
         [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
         source "$idf/export.sh"
         export PATH="$(dirname "$node"):$PATH"
         case "$action" in
             build) bash build-c6.sh ;;
+            test-qemu) bash qemu/test.sh "$qemu" ;;
             probe) esptool.py --port "$PORT" flash_id ;;
             flash)
                 bash build-c6.sh

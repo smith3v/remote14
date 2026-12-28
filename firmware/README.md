@@ -51,7 +51,7 @@ make build
 tools for ESP32-C6, including riscv32-esp-elf esp-14.2.0_20241119.
 Run setup once. Subsequent builds work from a fresh shell.
 
-Both setup targets use `~/esp/remote14-tools` by default. Override with
+All setup targets use `~/esp/remote14-tools` by default. Override with
 `REMOTE14_HOME=/absolute/path` on every Make invocation if needed.
 Choose a tools path without spaces or colons. ESP-IDF manages its own
 Python 3.14 environment under `python_env/`, separate from `build-tools/`.
@@ -60,8 +60,47 @@ and limit PATH changes to the build process.
 
 `make build` runs [build-c6.sh](build-c6.sh). It regenerates sdkconfig
 from defaults and clears the C6 build. Save local experiments first.
-`make clean` removes only `firmware/build/{host,sim,c6}`. It preserves
-installed tools and any future `build/qemu` output.
+`make clean` removes only `firmware/build/{host,sim,c6,qemu}`. It preserves
+installed tools.
+
+### Optional ESP32-C6 smoke test
+
+On Apple Silicon, run these from the repository root.
+
+```sh
+make setup-qemu
+make test-qemu
+```
+
+Setup includes `make setup-device`. It downloads the SHA-256 checked
+[Espressif QEMU 9.2.2 release](https://github.com/espressif/qemu/releases/tag/esp-develop-9.2.2-20261109)
+and unpacks Homebrew runtime bottles into a private tools directory.
+Homebrew selects current bottles for your macOS version. No global
+linking or additional Python packages are needed.
+
+For [#22](https://github.com/smith3v/remote14/issues/22), we checked
+`qemu-system-riscv32 --version` and `-machine help` on macOS arm64.
+The [ESP-IDF 5.4.2 tool manifest](https://github.com/espressif/esp-idf/blob/v5.4.2/tools/tools.json#L940-L972)
+pins `esp_develop_9.0.0_20240606`, which lists only `esp32c3` among
+Espressif machines. The separate `esp_develop_9.2.2_20261109` binary
+lists `esp32c6`. The test checks both the version and exact machine name.
+
+The [headless project](qemu/CMakeLists.txt) uses the C6 toolchain and
+shares the startup loop, LVGL view, memory diagnostics and scoring core.
+Fake adapters supply USB status, inject touch coordinates and acknowledge
+display flushes. Each tap must produce a redraw and the expected screen
+and score. The scenario enters Local at 0–0, scores Home and Away,
+cancels reset at 1–1 and confirms reset back to 0–0.
+
+Inspect `firmware/build/qemu/uart.log` for `REMOTE14_QEMU_PASS`.
+The test fails on a scenario error, a repeated startup marker, an early
+exit or a 20-second UART timeout after launch. Flash writes use a disposable
+snapshot of the 16 MiB image. No USB port is opened.
+
+Never flash this image to a board. It stays outside the USB bundle.
+Neither CI nor the device build requires QEMU. The shared startup log
+mentions real peripherals, but their behavior, timing and memory margins
+still require [physical USB checks](USB.md).
 
 ### Continuous integration
 
