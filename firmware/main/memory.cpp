@@ -1,4 +1,5 @@
 #include "memory.hpp"
+#include "esp_attr.h"
 #include "esp_heap_caps.h"
 #include "esp_log.h"
 #include "esp_rom_sys.h"
@@ -10,15 +11,17 @@ namespace {
 constexpr unsigned internal = MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT;
 constexpr unsigned dma = internal | MALLOC_CAP_DMA;
 static_assert(LV_USE_STDLIB_MALLOC == LV_STDLIB_CLIB);
+
+void IRAM_ATTR allocation_failed(size_t bytes, uint32_t, const char *)
+{
+    esp_rom_printf(DRAM_STR("remote14 allocation failed bytes=%u\n"), unsigned(bytes));
+}
 }
 
 void monitor_allocations()
 {
     // May run in interrupt context or just before a fatal LVGL assertion.
-    ESP_ERROR_CHECK(heap_caps_register_failed_alloc_callback(
-        [](size_t bytes, uint32_t, const char *) {
-            esp_rom_printf("remote14 allocation failed bytes=%u\n", unsigned(bytes));
-        }));
+    ESP_ERROR_CHECK(heap_caps_register_failed_alloc_callback(allocation_failed));
 }
 
 void sample_memory(const char *phase)

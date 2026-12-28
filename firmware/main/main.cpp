@@ -15,5 +15,5 @@ extern "C" void app_main()
         return;
     }
     remote14::sample_memory("display");
-    ESP_LOGI("remote14", "LVGL initialized. Panel and input unavailable.");
+    ESP_LOGI("remote14", "LVGL initialized. Display and input unavailable.");
 }
