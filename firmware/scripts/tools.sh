@@ -5,6 +5,9 @@ action=$1
 cd "$(dirname "$0")/.."
 root=${REMOTE14_HOME:-"$HOME/esp/remote14-tools"}
 host="$root/build-tools"
+node_version=v24.24.0
+node_package="node-$node_version-darwin-arm64"
+node="$root/$node_package/bin/node"
 idf="$root/esp-idf-v5.4.2"
 unset IDF_PYTHON_ENV_PATH PYTHONPATH PYTHONHOME VIRTUAL_ENV
 export IDF_TOOLS_PATH="$root" PYTHONNOUSERSITE=1 PIP_REQUIRE_VIRTUALENV=true
@@ -24,11 +27,29 @@ python_bin="$(brew --prefix python@3.14)/libexec/bin"
 [[ -x "$python_bin/python3" ]] || fail "Install Python with brew install python@3.14"
 export PATH="$python_bin:$host/bin:$PATH"
 
+# Install just the runtime and license. No global npm or Homebrew changes.
+setup_node() (
+    [[ $(uname -sm) == "Darwin arm64" ]] || fail "Run make setup on Apple Silicon"
+    if [[ -x "$node" && $("$node" --version) == "$node_version" ]]; then
+        return
+    fi
+
+    local archive checksum
+    checksum=a729e07b7a04780eaf657544ab0a6d6c25a64a06f835cbc4caf50d9fe4126e14
+    archive=$(mktemp "$root/node.XXXXXX")
+    trap 'rm -f "$archive"' EXIT
+    curl -fsSL "https://nodejs.org/dist/$node_version/$node_package.tar.gz" -o "$archive"
+    echo "$checksum  $archive" | shasum -a 256 -c -
+    tar -xzf "$archive" -C "$root" "$node_package/bin/node" "$node_package/LICENSE"
+    "$node" --version
+)
+
 case "$action" in
     setup)
         git submodule update --init --depth 1 -- vendor/lvgl
         python3 -m venv "$host"
         "$host/bin/python" -m pip install cmake==3.31.6 ninja==1.13.2
+        setup_node
         ;;
     setup-device)
         if [[ ! -d "$idf/.git" ]]; then
@@ -53,7 +74,8 @@ case "$action" in
         ctest --test-dir build/host --output-on-failure --no-tests=error
         ;;
     test-sim|sim)
-        cmake -S host -B build/sim -DREMOTE14_SIM=ON
+        [[ -x "$node" ]] || fail "Run make setup to install the simulator tools"
+        cmake -S host -B build/sim -DREMOTE14_SIM=ON -DREMOTE14_NODE:FILEPATH="$node"
         cmake --build build/sim --target remote14_sim --parallel
         if [[ "$action" == sim ]]; then
             exec build/sim/remote14_sim

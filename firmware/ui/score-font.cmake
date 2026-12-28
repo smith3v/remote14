@@ -5,7 +5,7 @@ if(POLICY CMP0135)
 endif()
 find_program(REMOTE14_NODE NAMES node nodejs)
 if(NOT REMOTE14_NODE)
-    message(FATAL_ERROR "Install Node.js to generate the simulator score font (brew install node).")
+    message(FATAL_ERROR "Run make setup and make test-sim from the repository root, or set REMOTE14_NODE.")
 endif()
 FetchContent_Declare(lv_font_conv
     URL https://registry.npmjs.org/lv_font_conv/-/lv_font_conv-1.5.3.tgz

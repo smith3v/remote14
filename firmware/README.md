@@ -20,8 +20,6 @@ make help
 
 ### Native tests and simulator
 
-For the simulator, install Node.js once with `brew install node`.
-
 ```sh
 make setup
 make test
@@ -30,8 +28,10 @@ make sim
 ```
 
 `make setup` initializes the pinned LVGL v9.2.2 submodule and installs
-CMake 3.31.6 and Ninja 1.13.2 in a Python virtual environment. Repeat
-after changing the LVGL pin. No ESP-IDF, account or board is required.
+CMake 3.31.6 and Ninja 1.13.2 in a Python virtual environment. It also
+installs the simulator runtime under the same tools directory. Repeat
+after changing the LVGL or tool versions. No ESP-IDF, account or board
+is required.
 
 `make test` runs the scoring tests and headless LVGL smoke test without
 SDL. The simulator targets use an installed SDL2 or download the pinned
@@ -162,12 +162,12 @@ shared view. It copies partial RGB565 updates from one 480 × 32 strip
 to a host texture. The hidden SDL test uses the dummy video driver
 and checks partial redraws. Host memory use cannot validate the C6 budget.
 
-The simulator needs Node.js (`brew install node` on macOS). CMake downloads
-the checksum-pinned LVGL font converter into the build directory. It
-rasterizes just digits 0–9 from the LVGL submodule’s Montserrat Bold
-at 130 px and 4 bits per pixel. See the [font license](ui/Montserrat-OFL.txt).
+CMake downloads the checksum-pinned LVGL font converter into the build
+directory. It rasterizes just digits 0–9 from the LVGL submodule’s
+Montserrat Bold at 130 px and 4 bits per pixel.
+See the [font license](ui/Montserrat-OFL.txt).
 The SDL test checks both cards for clipping and overlap from 0 to 99.
-Native tests with the simulator disabled need no Node.js or converter.
+Native tests with the simulator disabled skip font generation.
 
 GitHub Actions enables REMOTE14_SIM by default. When SDL2 is missing,
 CMake builds the checksum-pinned SDL 2.32.10 source archive. Configure
