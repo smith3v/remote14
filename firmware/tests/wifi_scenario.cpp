@@ -191,6 +191,12 @@ bool wifi_scenario()
     CHECK(reboot.forget(1) && store.keys[1].empty());
     CHECK(reboot.load() && !reboot.get(1));
     CHECK(reboot.put({"Extra", S::Wpa2}, key, false) == R::Ok);
+    CHECK(reboot.put({"Extra", S::Wpa2, true}, "new-temporary", true) == R::Ok);
+    store.fail = true;
+    CHECK(reboot.remember_temporary(false) == R::StorageError && reboot.get(temporary));
+    store.fail = false;
+    CHECK(reboot.remember_temporary(false) == R::Ok && !reboot.get(temporary));
+    CHECK(reboot.load() && reboot.get(1)->hidden && store.keys[1] == "new-temporary");
     return true;
 }
 

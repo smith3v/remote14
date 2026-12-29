@@ -47,6 +47,7 @@ public:
     explicit Profiles(Store &store) : store_(store) {}
     bool load();
     Result put(const Profile &, std::string_view key, bool once, bool approve_open = false);
+    Result remember_temporary(bool approve_open);
     bool forget(Slot);
     const Profile *get(Slot) const;
     std::optional<int> signal(Slot, const Signal *, unsigned count) const;
