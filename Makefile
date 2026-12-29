@@ -1,4 +1,4 @@
-.PHONY: help setup setup-device test test-sim sim build probe flash monitor clean verify-bundle flash-bundle setup-qemu test-qemu sim-qemu
+.PHONY: help setup setup-device test test-sim sim build probe backup flash monitor clean verify-bundle flash-bundle setup-qemu test-qemu sim-qemu
 .NOTPARALLEL:
 
 help:
@@ -12,6 +12,7 @@ help:
 	@echo "make sim-qemu      Try the firmware on an emulated ESP32-C6"
 	@echo "make build         Build and check the C6 image"
 	@echo "make probe   PORT=...  Identify the chip and flash"
+	@echo "make backup  PORT=...  Read 16 MiB twice and save a verified flash copy"
 	@echo "make flash   PORT=...  Build and flash the C6 image"
 	@echo "make verify-bundle BUNDLE=...  Check an extracted CI bundle"
 	@echo "make flash-bundle BUNDLE=... PORT=...  Verify and write without rebuilding"
@@ -27,7 +28,7 @@ setup-device: setup
 setup-qemu: setup-device
 	@bash firmware/scripts/tools.sh setup-qemu
 
-probe flash flash-bundle monitor: check-port
+probe backup flash flash-bundle monitor: check-port
 
 .PHONY: check-port check-bundle
 verify-bundle flash-bundle: check-bundle
@@ -37,7 +38,7 @@ check-bundle:
 check-port:
 	@test "$(origin PORT)" = "command line" && test -n "$$PORT" || { echo "Pass PORT=/dev/cu.usbmodemXXXX on the make command line" >&2; exit 1; }
 
-test test-sim test-qemu sim-qemu sim build probe flash monitor verify-bundle flash-bundle:
+test test-sim test-qemu sim-qemu sim build probe backup flash monitor verify-bundle flash-bundle:
 	@bash firmware/scripts/tools.sh $@
 
 clean:

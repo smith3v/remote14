@@ -21,4 +21,5 @@ python check_build.py | tee -a build/c6/size.txt
 if [[ -n "${REMOTE14_COMMIT:-}" ]]; then
     python bundle.py package "$REMOTE14_COMMIT"
     python -B test_bundle.py
+    python -B test_backup.py
 fi

@@ -200,7 +200,8 @@ across upgrade and rollback.
 For the first test use the [CI bundle procedure](USB.md). From the repository
 root, `make verify-bundle BUNDLE=path/to/extracted-directory` prints the SHA
 and checks all nine files and the flash layout offline. After checking the
-board and running `make probe`, use `make flash-bundle BUNDLE=path/to/extracted-directory PORT=...`
+board and running `make probe`, [back up the factory image](USB.md#preserve-the-factory-image)
+with `make backup PORT=...`. Wait for both reads to agree, then use `make flash-bundle BUNDLE=path/to/extracted-directory PORT=...`
 to repeat verification and write that build. Relative paths start at the
 repository root. `make monitor PORT=...` works without a local build.
 
@@ -214,7 +215,19 @@ before writing anything. Stop on mismatch.
 
 ```sh
 make probe PORT=/dev/cu.usbmodemXXXX
-# Only after checking the probe output on a fresh board
+```
+
+After confirming the probe output, back up the fresh board to your Mac.
+
+```sh
+make backup PORT=/dev/cu.usbmodemXXXX
+```
+
+Stop on any error or missing verification. Confirm `Verified 16777216 bytes`,
+record the file path and SHA-256, then check the USB port again after reset.
+Only then write the local build.
+
+```sh
 make flash PORT=/dev/cu.usbmodemXXXX
 make monitor PORT=/dev/cu.usbmodemXXXX
 ```
