@@ -25,7 +25,37 @@ ls /dev/cu.usbmodem*
 make probe PORT=/dev/cu.usbmodemXXXX
 ```
 
-Stop on any error or mismatch. Confirm ESP32-C6 and 16 MB before writing.
+Stop on any error or mismatch. Confirm ESP32-C6 and 16 MB before continuing.
+
+## Preserve the factory image
+
+Close the serial monitor and use stable USB power. Before the first write, run
+
+```sh
+make backup PORT=/dev/cu.usbmodemXXXX
+```
+
+The command uses the ESP-IDF Python environment from `make setup-device`.
+It checks the chip and flash size, loads a helper into RAM and reads all
+16 MiB twice in one bootloader session. Keep USB connected until it exits.
+It sends no flash writes or erases. The board resets on success.
+
+Wait for `Verified 16777216 bytes` and save the printed SHA-256 with the
+board revision. The command compares the second read byte for byte with the
+file on disk before publishing a new owner-only `.bin` in
+`~/remote14-backups/`. Earlier backups survive reruns and `make clean`.
+To check the file later, run `shasum -a 256 "/path/to/copy.bin"` and compare
+the result with the saved digest.
+
+Treat the raw image as private. It can contain credentials. Keep it out of
+Git and issue attachments. It covers external flash only, excludes eFuses
+and does not prove that the image can boot or be restored on another board.
+If verification fails, stop before flashing. Reconnect USB, check the port
+and retry. Ignore any leftover `.part` file after an abrupt shutdown.
+
+## Write the verified CI bundle
+
+Recheck the port after reset. Use the extracted CI bundle for this step.
 
 ```sh
 make flash-bundle BUNDLE="$HOME/Downloads/remote14-esp32c6-SHA" PORT=/dev/cu.usbmodemXXXX
