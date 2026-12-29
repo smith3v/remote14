@@ -60,8 +60,14 @@ installs Node for generating the shared score font under the same tools director
 after changing the LVGL or tool versions. No ESP-IDF, account or board
 is required.
 
-`make test` runs the scoring and board input tests and headless LVGL smoke test without
-SDL. The simulator targets use an installed SDL2 or download the pinned
+`make test` runs the scoring, board input, peripheral startup and headless
+LVGL tests without SDL. The startup test exercises the firmware sequence
+with simulated registers. It checks the AXP2101 ID, preserved rail bits,
+write verification, reset delays and the order of QSPI, display and touch.
+It injects transaction failures and mismatched readbacks to check that
+startup stops at the failing step.
+
+The simulator targets use an installed SDL2 or download the pinned
 source on first use. `make test-sim` runs the [Offline scenario](#mac-simulator)
 with the dummy video driver. `make sim` opens the interactive window.
 
@@ -124,9 +130,9 @@ exit or a 20-second UART timeout after launch. Flash writes use a disposable
 snapshot of the 16 MiB image. No USB port is opened.
 
 Never flash this image to a board. It stays outside the USB bundle.
-Neither CI nor the device build requires QEMU. The shared startup log
-mentions real peripherals, but their behavior, timing and memory margins
-still require [physical USB checks](USB.md).
+Neither CI nor the device build requires QEMU. QEMU replaces board startup and
+does not exercise the AXP2101, CO5300 or CST9220 drivers. Their behavior,
+timing and memory margins require [physical USB checks](USB.md).
 
 ### Interactive C6 prototype
 
