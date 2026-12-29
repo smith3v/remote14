@@ -215,9 +215,19 @@ before writing anything. Stop on mismatch.
 
 ```sh
 make probe PORT=/dev/cu.usbmodemXXXX
-# Only after checking the probe output on a fresh board
+```
+
+After confirming the probe output, back up the fresh board to your Mac.
+
+```sh
 make backup PORT=/dev/cu.usbmodemXXXX
-# Stop on any failure. Check the port again after reset.
+```
+
+Stop on any error or missing verification. Confirm `Verified 16777216 bytes`,
+record the file path and SHA-256, then check the USB port again after reset.
+Only then write the local build.
+
+```sh
 make flash PORT=/dev/cu.usbmodemXXXX
 make monitor PORT=/dev/cu.usbmodemXXXX
 ```
