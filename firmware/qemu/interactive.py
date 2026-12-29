@@ -1,5 +1,6 @@
 """Connect a private, full-duplex UART1 to the SDL window."""
 
+from contextlib import ExitStack
 import fcntl
 import os
 import tempfile
@@ -11,16 +12,33 @@ import sys
 
 def boot(tools, out, window, flash, phase=0):
     guest, host = socket.socketpair()
-    with guest, host:
+    with guest, host, ExitStack() as stack:
+        bench = os.getenv("BENCH")
+        console = ["-serial", "file:uart.log"]
+        fds = [guest.fileno()]
+        if bench not in ("1", "wifi", "nvs"):
+            from setup_bridge import serve
+            serial, uart = socket.socketpair()
+            stack.enter_context(serial)
+            stack.enter_context(uart)
+            fds.append(serial.fileno())
+            console = ["-chardev", f"socket,id=setup,fd={serial.fileno()}", "-serial", "chardev:setup"]
+            url = stack.enter_context(serve(uart, out / "uart.log", 0 if bench == "web" else 1414))
         cmd = [tools / "qemu/bin/qemu-system-riscv32", "-M", "esp32c6",
-               "-nographic", "-no-reboot", "-monitor", "none", "-serial", "file:uart.log",
+               "-nographic", "-no-reboot", "-monitor", "none", *console,
                "-chardev", f"socket,id=ui,fd={guest.fileno()}", "-serial", "chardev:ui",
                "-drive", f"file={flash.relative_to(out)},if=mtd,format=raw"]
         env = dict(os.environ, DYLD_LIBRARY_PATH=str(tools / "lib"))
         with subprocess.Popen(cmd, cwd=out, env=env, stdin=subprocess.DEVNULL,
-                              pass_fds=(guest.fileno(),)) as emulator:
+                              pass_fds=tuple(fds)) as emulator:
             guest.close()
+            if len(fds) > 1:
+                serial.close()
             try:
+                if bench == "web":
+                    from test_setup_bridge import exercise
+                    exercise(host, url, phase)
+                    return 0
                 args = [window, str(host.fileno())]
                 if phase:
                     args.append(str(phase))
@@ -43,10 +61,19 @@ def run(tools, out, window):
     if len(image) != 16 * 1024 * 1024:
         raise SystemExit("Expected a 16 MiB C6 image")
     bench = os.getenv("BENCH")
-    if bench in ("1", "wifi", "nvs"):
+    if bench in ("1", "wifi", "nvs", "web"):
         with tempfile.TemporaryDirectory(dir=out) as directory:
             flash = Path(directory) / "test.bin"
             flash.write_bytes(image)
+            if bench == "web":
+                for phase in (1, 2, 3):
+                    before = flash.read_bytes()
+                    boot(tools, out, window, flash, phase)
+                    after = flash.read_bytes()
+                    if (before == after) != (phase > 1):
+                        raise SystemExit(f"Unexpected web setup flash change on boot {phase}")
+                    print(f"Web setup boot {phase} passed", flush=True)
+                return 0
             if bench != "nvs":
                 return boot(tools, out, window, flash)
             for phase in range(1, 5):

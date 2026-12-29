@@ -1,5 +1,6 @@
 #include "board.hpp"
 #include "wifi_demo.hpp"
+#include "setup_request.hpp"
 #include "../wire.hpp"
 #include "hal/uart_ll.h"
 #include "freertos/FreeRTOS.h"
@@ -42,15 +43,22 @@ void read_power(View &view) { view.power(Power::Usb); }
 
 void read_controls(View &view, uint32_t now)
 {
+    static bool web = false;
     if (demo::busy()) {
         if (!demo::complete()) return;
         view.network(demo::connected());
         view.start();
         lv_refr_now(nullptr);
-        send(wire::ack, 0); // Settings is accessible only at the main menu.
+        if (!web) send(wire::ack, 0); // Only a pointer event needs an SDL acknowledgment.
+        web = false;
     } else if (demo::expire_setup(now)) {
         view.cancel();
         view.start();
+    }
+    if (demo::receive_setup()) {
+        web = true;
+        view.cancel();
+        return;
     }
     wire::Input input;
     for (unsigned i = 0; i < wire::maxPending && uart_ll_get_rxfifo_len(port) >= sizeof(input); ++i) {

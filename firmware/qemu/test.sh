@@ -35,7 +35,7 @@ idf.py -C qemu -B "$out" -DIDF_TARGET=esp32c6 -DREMOTE14_MODE="$mode" -DSDKCONFI
 if [[ "$mode" == interactive ]]; then
     cmake -S host -B build/sim -DREMOTE14_SIM=ON
     cmake --build build/sim --target qemu_window --parallel
-    python qemu/interactive.py "$tools" "$out" "$PWD/build/sim/qemu_window"
+    python -B qemu/interactive.py "$tools" "$out" "$PWD/build/sim/qemu_window"
 else
     python qemu/run.py "$tools" "$out"
 fi

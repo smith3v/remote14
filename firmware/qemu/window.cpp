@@ -300,6 +300,13 @@ struct WifiScenario {
 void loop(int fd, Display &display, bool test)
 {
     Controls controls;
+    const auto *setup = std::getenv("SETUP");
+    if (!test && setup && !std::strcmp(setup, "1")) {
+        for (auto point : {SDL_Point{100, 400}, SDL_Point{190, 430}}) {
+            controls.pointer(wire::Press, point.x, point.y);
+            controls.pointer(wire::Release, point.x, point.y);
+        }
+    }
     Benchmark bench;
     WifiScenario wifi;
     NvsScenario nvs;
