@@ -143,7 +143,11 @@ void read_controls(View &view, uint32_t now)
     bool power_up = lock.released(gpio_get_level(pwr), now, 800);
     if (key_up || power_up) {
         touch.cancel();
-        view.cancel();
+        [[maybe_unused]] const auto interrupted = view.cancel();
+#ifdef REMOTE14_TOUCH_TRACE
+        if (interrupted.decision)
+            ESP_LOGI("tap", "button target=%s", interrupted.target);
+#endif
         view.button(power_up ? Button::Power : Button::Key);
     }
     const uint8_t reg[] = {0xd0, 0};
@@ -156,12 +160,22 @@ void read_controls(View &view, uint32_t now)
     if (trace.sample(now, report, err, motion, touch))
         ESP_LOGI("CST9220", "%s %s", esp_err_to_name(err), trace.line);
 #endif
+    [[maybe_unused]] TapEvent event;
     switch (motion) {
-    case Motion::Press: view.press(touch.x, touch.y); break;
-    case Motion::Move: view.move(touch.x, touch.y); break;
-    case Motion::Release: view.release(touch.x, touch.y); break;
-    case Motion::Cancel: view.cancel(); break;
+    case Motion::Press: event = view.press(touch.x, touch.y); break;
+    case Motion::Move: event = view.move(touch.x, touch.y); break;
+    case Motion::Release: event = view.release(touch.x, touch.y); break;
+    case Motion::Cancel: event = view.cancel(); break;
     case Motion::None: break;
     }
+#ifdef REMOTE14_TOUCH_TRACE
+    if (event.decision) {
+        const auto s = view.snapshot();
+        ESP_LOGI("tap", "%s target=%s xy=%d,%d score=%u-%u",
+                 motion == Motion::Cancel ? "report-error" : event.decision,
+                 event.target, motion == Motion::Cancel ? -1 : touch.x,
+                 motion == Motion::Cancel ? -1 : touch.y, s.home, s.away);
+    }
+#endif
 }
 }

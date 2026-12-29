@@ -7,7 +7,16 @@ namespace remote14 {
 namespace {
 constexpr unsigned night = 0x101923, mint = 0x64ecc3, white = 0xf3f7fa;
 constexpr unsigned slate = 0x21303f, muted = 0x9cadbd;
+constexpr int tap_tolerance = 24;
 constexpr Rect offline{24, 132, 432, 112};
+constexpr Rect unavailable[] = {{24, 260, 432, 82}, {24, 358, 432, 82}};
+
+bool at_limit(const Snapshot &s, Input input)
+{
+    const auto score = input.team == Team::Home ? s.home : s.away;
+    return (input.action == Action::Add && score == max_score) ||
+           (input.action == Action::Subtract && score == 0);
+}
 
 lv_obj_t *tile(Rect r, unsigned color)
 {
@@ -17,6 +26,9 @@ lv_obj_t *tile(Rect r, unsigned color)
     lv_obj_set_pos(obj, r.x, r.y);
     lv_obj_set_style_bg_color(obj, lv_color_hex(color), 0);
     lv_obj_set_style_bg_opa(obj, LV_OPA_COVER, 0);
+    const auto feedback = color == slate ? lv_color_lighten(lv_color_hex(color), 55)
+                                            : lv_color_darken(lv_color_hex(color), 55);
+    lv_obj_set_style_bg_color(obj, feedback, LV_STATE_PRESSED);
     lv_obj_set_style_radius(obj, 18, 0);
     return obj;
 }
@@ -41,13 +53,22 @@ constexpr Rect leave{16, 388, 138, 72}, lock{171, 388, 138, 72}, reset{326, 388,
 constexpr Rect back{20, 292, 214, 88}, confirm{246, 292, 214, 88};
 constexpr unsigned amber = 0xffc478;
 
-void control(Rect rect, const char *text, unsigned color = slate)
-{
-    label(tile(rect, color), text, color == slate ? white : night, &lv_font_montserrat_24);
-}
 } // namespace
 
-View::ScoreControls View::team(Rect rect, Rect minus, const char *name, unsigned color, bool locked)
+void View::bind(Rect bounds, lv_obj_t *object, Input input, const char *name)
+{
+    if (target_count_ >= targets_.size()) std::abort();
+    targets_[target_count_++] = {bounds, object, input, name};
+}
+
+void View::control(Rect rect, const char *text, Action action, unsigned color)
+{
+    auto *object = tile(rect, color);
+    label(object, text, color == slate ? white : night, &lv_font_montserrat_24);
+    bind(rect, object, {action}, text);
+}
+
+View::ScoreControls View::team(Rect rect, Rect minus, Team side, const char *name, unsigned color, bool locked)
 {
     auto *card = tile(rect, locked ? muted : color);
     label(card, name, night, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 9);
@@ -59,6 +80,8 @@ View::ScoreControls View::team(Rect rect, Rect minus, const char *name, unsigned
     lv_obj_set_style_bg_color(button, lv_color_hex(0x18232e), LV_STATE_DISABLED);
     auto *text = label(button, "-1", white, &lv_font_montserrat_24);
     lv_obj_set_style_text_color(text, lv_color_hex(0x647688), LV_STATE_DISABLED);
+    bind(rect, card, {Action::Add, side}, name);
+    bind(minus, button, {Action::Subtract, side}, side == Team::Home ? "Home-1" : "Away-1");
     return {total, hint, text};
 }
 
@@ -77,6 +100,8 @@ void View::draw()
 {
     const auto s = snapshot();
     auto *root = lv_screen_active();
+    cancel();
+    target_count_ = 0;
     lv_obj_clean(root);
     lv_obj_set_style_bg_color(root, lv_color_hex(night), 0);
     label(root, s.page == Page::Menu ? "REMOTE 14" : "OFFLINE", mint,
@@ -88,28 +113,29 @@ void View::draw()
     if (s.page == Page::Menu) {
         label(root, "Choose a mode", white, &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 24, 78);
         auto *card = tile(offline, mint);
+        bind(offline, card, {Action::Start}, "Offline");
         label(card, "Offline", night, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24, -12);
         label(card, "Standalone counter", night, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
         label(card, LV_SYMBOL_RIGHT, night, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -26);
         for (int i = 0; i < 2; ++i) {
-            auto *row = tile({24, 260 + 98 * i, 432, 82}, slate);
+            auto *row = tile(unavailable[i], slate);
             label(row, i ? "Settings" : "Online", muted, &lv_font_montserrat_24,
                   LV_ALIGN_LEFT_MID, 24, i ? 0 : -12);
             if (!i) label(row, "Connected match", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
             label(row, "Unavailable", muted, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
         }
     } else if (s.page == Page::Counter) {
-        home_ = team(home, minus_home, "Home", mint, s.locked);
-        away_ = team(away, minus_away, "Away", amber, s.locked);
+        home_ = team(home, minus_home, Team::Home, "Home", mint, s.locked);
+        away_ = team(away, minus_away, Team::Away, "Away", amber, s.locked);
         home_.update(s.home);
         away_.update(s.away);
         if (s.locked) {
             label(root, "Touch locked", white, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 310);
-            control(lock, "Unlock", mint);
+            control(lock, "Unlock", Action::ToggleLock, mint);
         } else {
-            control(leave, "Exit");
-            control(lock, "Lock");
-            control(reset, "Reset");
+            control(leave, "Exit", Action::Leave, slate);
+            control(lock, "Lock", Action::ToggleLock, slate);
+            control(reset, "Reset", Action::Reset, slate);
         }
     } else {
         const bool exiting = s.page == Page::Leave;
@@ -119,8 +145,8 @@ void View::draw()
         lv_label_set_text_fmt(summary, "Home  %u     /     Away  %u", s.home, s.away);
         label(root, exiting ? "Both scores will be discarded." : "Both scores will return to zero.",
               white, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, 222);
-        control(back, "Cancel");
-        control(confirm, exiting ? "Discard" : "Reset", amber);
+        control(back, "Cancel", Action::Cancel, slate);
+        control(confirm, exiting ? "Discard" : "Reset", Action::Confirm, amber);
     }
 }
 
@@ -140,58 +166,72 @@ void View::network(bool available)
     lv_label_set_text(wifi_, available ? "Wi-Fi available" : "Wi-Fi off");
 }
 
-void View::dispatch(Input input)
+bool View::dispatch(Input input)
 {
     const auto before = snapshot();
-    const auto score = input.team == Team::Home ? before.home : before.away;
-    if ((input.action == Action::Add && score == max_score) ||
-        (input.action == Action::Subtract && score == 0)) return;
+    if (at_limit(before, input)) return false;
 
     // This view owns the queue and drains it after every logical input.
-    if (!offline_.post(input)) return;
+    if (!offline_.post(input)) return false;
     offline_.drain(lv_tick_get());
     const auto after = snapshot();
     if (before.page != after.page || before.locked != after.locked) draw();
     else if (before.home != after.home) home_.update(after.home);
     else if (before.away != after.away) away_.update(after.away);
+    else return false;
+    return true;
 }
 
-void View::press(int x, int y)
+TapEvent View::press(int x, int y)
 {
-    pressed_ = true;
-    x_ = x;
-    y_ = y;
-}
-
-void View::move(int x, int y)
-{
-    // Once a drag leaves the tap tolerance, returning cannot restore the tap.
-    if (pressed_ && (std::abs(x - x_) > 12 || std::abs(y - y_) > 12)) cancel();
-}
-
-void View::release(int x, int y)
-{
-    move(x, y);
-    if (!pressed_) return;
     cancel();
-    auto hit = [&](Rect r) { return r.contains(x_, y_) && r.contains(x, y); };
     const auto s = snapshot();
-    if (s.page == Page::Menu) {
-        if (hit(offline)) dispatch({Action::Start});
-    } else if (s.page != Page::Counter) {
-        if (hit(back)) dispatch({Action::Cancel});
-        else if (hit(confirm)) dispatch({Action::Confirm});
-    } else if (hit(lock)) {
-        dispatch({Action::ToggleLock});
-    } else if (!s.locked) {
-        if (hit(home) || hit(away)) {
-            const Team side = hit(home) ? Team::Home : Team::Away;
-            dispatch({Action::Add, side});
-        } else if (hit(minus_home)) dispatch({Action::Subtract});
-        else if (hit(minus_away)) dispatch({Action::Subtract, Team::Away});
-        else if (hit(leave)) dispatch({Action::Leave});
-        else if (hit(reset)) dispatch({Action::Reset});
+    for (unsigned i = 0; i < target_count_; ++i) {
+        auto &target = targets_[i];
+        if (!target.bounds.contains(x, y)) continue;
+        if (at_limit(s, target.input)) return {"limit", target.name};
+        pressed_ = &target;
+        x_ = x;
+        y_ = y;
+        lv_obj_add_state(target.object, LV_STATE_PRESSED);
+        lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));
+        return {"pressed", target.name};
     }
+    if (s.locked) return {"locked"};
+    if (s.page == Page::Menu) {
+        for (auto row : unavailable)
+            if (row.contains(x, y)) return {"unavailable"};
+    }
+    return {"miss"};
+}
+
+TapEvent View::cancel()
+{
+    if (!pressed_) return {};
+    const auto *target = pressed_;
+    pressed_ = nullptr;
+    lv_obj_remove_state(target->object, LV_STATE_PRESSED);
+    lv_timer_ready(lv_display_get_refr_timer(lv_display_get_default()));
+    return {"cancelled", target->name};
+}
+
+TapEvent View::move(int x, int y)
+{
+    if (!pressed_) return {};
+    // Leaving the target or exceeding the tolerance permanently cancels this contact.
+    if (std::abs(x - x_) > tap_tolerance || std::abs(y - y_) > tap_tolerance)
+        return {"movement", cancel().target};
+    if (!pressed_->bounds.contains(x, y)) return {"outside", cancel().target};
+    return {};
+}
+
+TapEvent View::release(int x, int y)
+{
+    auto event = move(x, y);
+    if (!pressed_) return event;
+    const auto input = pressed_->input;
+    const auto *name = cancel().target;
+    return {dispatch(input) ? "accepted" : "rejected", name};
 }
 
 void View::button(Button button)

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "offline.hpp"
+#include <array>
 #include <lvgl.h>
 
 namespace remote14 {
@@ -14,16 +15,21 @@ struct Rect {
     }
 };
 
+struct TapEvent {
+    const char *decision = nullptr;
+    const char *target = "-";
+};
+
 // Owned by the display loop. Adapters deliver logical coordinates in pixels.
 class View {
 public:
     void start();
     void power(Power source, unsigned percent = 0);
     void network(bool available);
-    void press(int x, int y);
-    void move(int x, int y);
-    void release(int x, int y);
-    void cancel() { pressed_ = false; }
+    TapEvent press(int x, int y);
+    TapEvent move(int x, int y);
+    TapEvent release(int x, int y);
+    TapEvent cancel();
     void button(Button button);
     Snapshot snapshot() const { return offline_.snapshot(); }
 
@@ -35,8 +41,19 @@ private:
         lv_obj_t *minus;
         void update(unsigned score) const;
     };
-    static ScoreControls team(Rect card, Rect minus, const char *name, unsigned color, bool locked);
-    void dispatch(Input input);
+    ScoreControls team(Rect card, Rect minus, Team side, const char *name, unsigned color, bool locked);
+    struct Target {
+        Rect bounds;
+        lv_obj_t *object;
+        Input input;
+        const char *name;
+    };
+    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name);
+    void control(Rect bounds, const char *text, Action action, unsigned color);
+    std::array<Target, 7> targets_{}; // Two scores, two corrections and three footer buttons.
+    unsigned target_count_ = 0;
+    Target *pressed_ = nullptr;
+    bool dispatch(Input input);
     Offline offline_;
     Power power_ = Power::Unknown;
     unsigned percent_ = 0;
@@ -45,7 +62,6 @@ private:
     lv_obj_t *wifi_ = nullptr;
     ScoreControls home_{};
     ScoreControls away_{};
-    bool pressed_ = false;
     int x_ = 0, y_ = 0;
 };
 } // namespace remote14

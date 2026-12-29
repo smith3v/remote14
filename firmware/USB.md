@@ -102,7 +102,7 @@ cannot enable it on a normal image.
 
 Run `make monitor PORT=...` and look for `CST9220: USB touch trace enabled`.
 Wait three seconds, tap the center of Offline, wait, then hold for one
-second and release. Capture the CST9220 lines before and after each gesture.
+second and release. Capture both `CST9220` and `tap` lines.
 No additional I²C transactions are issued.
 
 - `raw` contains all ten bytes read from 0xd000 in wire order. `n` is the
@@ -113,10 +113,33 @@ No additional I²C transactions are issued.
   rejected reports. `blocked` waits for a valid lift or zero-contact frame. A bus
   failure shows the ESP-IDF error name and omits the unread bytes.
 - Identical idle samples repeat every two seconds. Changing samples of the
-  same event are throttled to 100 ms. At most 20 lines per one-second window
+  same event are throttled to 100 ms. At most 20 raw reports per one-second window
   are printed. `skipped` counts omitted samples. Logging can affect timing.
 
-Use a normal build after diagnosis to stop logging touch coordinates.
+The separate `tap` log reports the UI decision even when raw samples are
+throttled. For example, a Home tap at 0–0 can produce these two lines.
+
+```text
+tap: pressed target=Home xy=110,150 score=0-0
+tap: accepted target=Home xy=128,158 score=1-0
+```
+
+| Decision | Meaning |
+| --- | --- |
+| `pressed` | A control was hit and a visual update requested. The action is pending. |
+| `accepted` | Release changed the score, lock state or page. |
+| `movement` | Displacement from the start exceeded 24 px on either axis. |
+| `outside` | The finger left the original control within the tolerance. |
+| `limit`, `locked`, `unavailable`, `miss` | Scoring limit, touch lock, unavailable menu item or no target. |
+| `button`, `report-error` | A hardware button or invalid touch report interrupted the tap. |
+| `rejected` | The coordinator did not apply the requested action. |
+
+Try ten taps with a fingertip and ten with a thumb on the same score
+away from the limits. Compare attempts with decisions. If there is no
+`tap` line for an attempt, inspect the raw reports for blocked contacts,
+read errors or missing presses. A log alone cannot measure contact area
+or the time until a frame is visible. Use a normal build after diagnosis
+to stop logging touch coordinates.
 
 ## First USB session (#5)
 
@@ -126,6 +149,9 @@ Use a normal build after diagnosis to stop logging touch coordinates.
 - Check colors, orientation, clipping, touch corners and release. Start
   Offline at 0–0. Alternate taps, try minus at zero, KEY Undo, short PWR
   lock, blocked taps and unlock. Verify one action per tap on release.
+- Hold an enabled score and check the shade changes before the score.
+  Release inside it for one point. Move outside it and back before release
+  to verify cancellation. Check that locked and disabled targets stay dim.
 - With both scores above zero, swipe in each direction inside a score,
   across teams and over minus and the footer. Drag away and back. Verify
   no score or page changes, then check KEY still undoes the last tap.

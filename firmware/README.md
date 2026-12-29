@@ -95,7 +95,7 @@ from defaults and clears the C6 build. Save local experiments first.
 `make clean` removes only `firmware/build/{host,sim,c6,qemu,qemu-ui}`. It preserves
 installed tools.
 
-For a [CST9220 USB trace](USB.md#diagnose-missing-touches), build with
+For [CST9220 and tap decision logs](USB.md#diagnose-missing-touches), build with
 `make build TOUCH_TRACE=1`. Standard builds omit the trace.
 
 ### Optional ESP32-C6 smoke test
@@ -143,7 +143,8 @@ After `make setup-qemu`, run `make sim-qemu` on Apple Silicon. The first
 build may download SDL2. Wait for the Offline menu in the 480 × 480 window.
 
 - Click Offline and either score. Click −1 to subtract.
-  Dragging cancels the tap, even if the pointer returns to the start.
+  Hold to see the pressed color. Releasing commits the tap. Dragging
+  outside the target or beyond the 24 px tolerance cancels it.
 - Return simulates KEY (start or Undo). L simulates PWR (lock or unlock).
   Use the on-screen reset and exit confirmations. Close the window to
   stop QEMU and discard the session.
@@ -268,9 +269,10 @@ Click Offline or press Return (KEY) to start. Tap Home or Away to add
 one. Tap the team’s −1 button to subtract one. Scores range from 0 to 99.
 At zero the minus button is disabled. At 99 the card shows MAX and ignores
 taps. Return reverses one successful +1 or −1, even after a blocked attempt
-at a limit. Moving more than 12 px on either axis cancels the tap, even if
-you return to the starting point. Swipes have no action. The lock leaves
-only Unlock active on the touchscreen.
+at a limit. Enabled controls change shade on press. The score changes on
+release. Stay inside the original control and within 24 px of the starting
+point on each axis. Exceeding either boundary cancels the tap even if you
+return. Swipes have no action. The lock leaves only Unlock active.
 
 | Key | Action |
 | --- | --- |
