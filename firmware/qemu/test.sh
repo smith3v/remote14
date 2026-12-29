@@ -17,6 +17,9 @@ mkdir -p "$out"
 # Share the device settings except for the UART console and relative CSV path.
 sed -e 's/CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y/CONFIG_ESP_CONSOLE_UART_DEFAULT=y/' \
     -e 's|"partitions.csv"|"../partitions.csv"|' sdkconfig.defaults > "$out/defaults.new"
+if [[ "$mode" == interactive ]]; then
+    echo 'CONFIG_LV_USE_QRCODE=y' >> "$out/defaults.new"
+fi
 if ! cmp -s "$out/defaults.new" "$out/defaults"; then
     # IDF otherwise keeps old choices in the generated configuration.
     rm -f "$out/sdkconfig"

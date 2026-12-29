@@ -40,7 +40,7 @@ esp_err_t start_board(lv_display_t *display)
 
 void read_power(View &view) { view.power(Power::Usb); }
 
-void read_controls(View &view, uint32_t)
+void read_controls(View &view, uint32_t now)
 {
     if (demo::busy()) {
         if (!demo::complete()) return;
@@ -48,6 +48,9 @@ void read_controls(View &view, uint32_t)
         view.start();
         lv_refr_now(nullptr);
         send(wire::ack, 0); // Settings is accessible only at the main menu.
+    } else if (demo::expire_setup(now)) {
+        view.cancel();
+        view.start();
     }
     wire::Input input;
     for (unsigned i = 0; i < wire::maxPending && uart_ll_get_rxfifo_len(port) >= sizeof(input); ++i) {

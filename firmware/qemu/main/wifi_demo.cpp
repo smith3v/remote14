@@ -1,4 +1,8 @@
 #include "wifi_demo.hpp"
+#include "setup.hpp"
+#include "esp_random.h"
+#include "esp_timer.h"
+#include "memory.hpp"
 #include "widgets.hpp"
 #include "failover.hpp"
 #include <algorithm>
@@ -22,13 +26,45 @@ constexpr auto key = "synthetic";
 
 NvsStore store;
 Profiles profiles(store);
-enum class Page { Closed, Error, List, Details, Forget, Open };
+enum class Page { Closed, Error, List, Details, Forget, Open, SetupQr };
 Page page = Page::Closed;
 unsigned selected = 0;
 std::optional<Slot> link;
 bool once = false;
 const char *notice = "Simulated networks";
 constexpr Rect back{20, 398, 150, 64}, action{182, 398, 278, 64};
+constexpr Rect done{20, 398, 104, 64}, setup_button{134, 398, 124, 64};
+constexpr Rect automatic{268, 398, 192, 64};
+constexpr Rect cancel_setup{20, 398, 440, 64};
+Setup setup;
+Setup::Session session;
+constexpr char prefix[] = "WIFI:T:WPA;S:Remote14-QEMU;P:";
+constexpr size_t password_length = 20;
+char payload[sizeof(prefix) - 1 + password_length + 3];
+
+void begin_setup()
+{
+    // Demo credentials only. The physical board needs a unique device suffix
+    // and an entropy source that is ready before the access point starts.
+    constexpr char alphabet[] = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    static_assert(sizeof(alphabet) == 33);
+    uint8_t random[password_length];
+    esp_fill_random(random, sizeof(random));
+    auto *out = std::copy_n(prefix, sizeof(prefix) - 1, payload);
+    for (auto byte : random) *out++ = alphabet[byte & 31];
+    std::copy_n(";;", 3, out);
+    mbedtls_platform_zeroize(random, sizeof(random));
+    session = setup.start(uint32_t(esp_timer_get_time() / 1000));
+    page = Page::SetupQr;
+}
+
+void end_setup()
+{
+    setup.close();
+    mbedtls_platform_zeroize(payload, sizeof(payload));
+    page = Page::List;
+}
+
 constexpr Rect left{20, 218, 214, 70}, right{246, 218, 214, 70};
 constexpr Rect remove_button{20, 304, 440, 70};
 constexpr Rect row(unsigned i) { return {20, 92 + int(i) * 75, 440, 66}; }
@@ -94,6 +130,14 @@ const char *security(Security s)
 }
 }
 
+bool expire_setup(uint32_t now)
+{
+    if (page != Page::SetupQr || !setup.expire(now)) return false;
+    end_setup();
+    notice = "Setup timed out";
+    return true;
+}
+
 bool active() { return page != Page::Closed; }
 bool connected() { return link.has_value(); }
 
@@ -111,6 +155,22 @@ void draw(View &view)
     auto text = [root](const char *msg, int y, unsigned color = white) {
         return label(root, msg, color, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, y);
     };
+    if (page == Page::SetupQr) {
+        auto *paper = tile({117, 62, 246, 246}, 0xffffff);
+        lv_obj_set_style_radius(paper, 0, 0);
+        auto *qr = lv_qrcode_create(paper);
+        lv_qrcode_set_size(qr, 198);
+        lv_obj_center(qr);
+        if (lv_qrcode_update(qr, payload, sizeof(payload) - 1) != LV_RESULT_OK) {
+            lv_obj_delete(qr);
+            label(paper, "QR unavailable", night, LV_FONT_DEFAULT);
+        }
+        text("Remote14-QEMU   /   Simulated access point", 322);
+        text("http://192.168.4.1   /   5 min idle timeout", 352, muted);
+        control(cancel_setup, "Cancel setup");
+        sample_memory("setup_qr");
+        return;
+    }
     if (page == Page::Error) {
         text("Wi-Fi storage unavailable", 180, amber);
         control(back, "Back");
@@ -130,8 +190,10 @@ void draw(View &view)
             label(card, joined ? "Connected" : !slot ? "Join" : *slot == temporary ? "Use once" : "Saved",
                   joined ? mint : muted, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -20);
         }
-        control(back, "Back");
-        control(action, "Auto-connect", mint);
+        control(done, "Back");
+        control(setup_button, "Setup");
+        control(automatic, "Auto-connect", mint);
+        sample_memory("wifi_list");
         return;
     }
     const auto &s = networks[selected];
@@ -216,9 +278,15 @@ void handle(int x0, int y0, int x, int y)
         if (hit(back)) page = Page::Closed;
         return;
     }
+    if (page == Page::SetupQr) {
+        if (hit(cancel_setup) || !setup.activity(session, uint32_t(esp_timer_get_time() / 1000)))
+            end_setup();
+        return;
+    }
     if (page == Page::List) {
-        if (hit(back)) page = Page::Closed;
-        else if (hit(action)) connect({});
+        if (hit(done)) page = Page::Closed;
+        else if (hit(setup_button)) begin_setup();
+        else if (hit(automatic)) connect({});
         else for (unsigned i = 0; i < count; ++i)
             if (hit(row(i))) { selected = i; page = Page::Details; }
         return;

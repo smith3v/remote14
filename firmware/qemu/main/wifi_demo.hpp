@@ -1,7 +1,9 @@
 #pragma once
+#include <cstdint>
 
 namespace remote14 { class View; }
 namespace remote14::demo {
+bool expire_setup(std::uint32_t now);
 bool busy();
 bool complete();
 bool active();

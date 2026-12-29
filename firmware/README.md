@@ -173,6 +173,14 @@ across builds with the same partition table. Gym and Phone are seeded once.
 Deleting a profile persists. Removing the build directory (including with
 `make clean`) clears the demo state. Benchmarks use separate temporary images.
 
+Choose **Settings → Setup** to preview a simulated Wi-Fi join QR. Reopening
+setup generates a new demo password. Cancel or wait five idle minutes to
+return to the network list. The QR and fallback address are for display
+testing only. QEMU does not broadcast the network or serve a web page.
+The native and C6 smoke scenarios inject manual profile submissions directly
+to test a hidden network, a phone hotspot that is still off, cancellation,
+stale submissions, storage failure, completion and timeout across clock wrap.
+
 Run `make sim-qemu BENCH=nvs` for four cold boots of one test image.
 The first saves Borrowed after forgetting Phone. The second uses Phone
 once and disconnects. The third checks that Phone is unsaved, reconnects
@@ -182,7 +190,7 @@ flash image byte for byte across the Use once and read-only boots.
 
 Run `make sim-qemu BENCH=wifi` for a hidden-window replay. It sends taps
 through UART1 and checks rendered network selections, cancellation,
-disconnection and a return to Offline scoring.
+disconnection, two QR sessions and a return to Offline scoring.
 
 Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
 The SDL process displays RGB565 strips compressed by run length.
