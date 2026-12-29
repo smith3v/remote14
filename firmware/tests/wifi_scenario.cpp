@@ -1,4 +1,5 @@
 #include "failover.hpp"
+#include "setup.hpp"
 #include <cstdio>
 
 using namespace remote14::wifi;
@@ -41,8 +42,51 @@ struct FakeStore : Store {
 
 #define CHECK(test) do { if (!(test)) { std::printf("Wi-Fi check failed at line %d\n", __LINE__); return false; } } while (0)
 
+static bool setup_scenario()
+{
+    static FakeStore store;
+    Profiles profiles(store);
+    CHECK(profiles.load());
+    Setup setup;
+    constexpr auto key = "synthetic";
+    const Profile phone{"Absent phone", Security::Wpa2};
+    const Profile hidden{"Hidden", Security::Wpa3, true};
+    CHECK(!setup.submit(0, 0, profiles, phone, key, false));
+    auto cancelled = setup.start(10);
+    setup.close();
+    CHECK(!setup.submit(cancelled, 11, profiles, phone, key, false));
+    auto current = setup.start(20);
+    CHECK(!setup.submit(cancelled, 30, profiles, phone, key, false));
+    CHECK(!store.writes);
+    store.fail = true;
+    CHECK(setup.submit(current, 40, profiles, phone, key, false) == Result::StorageError);
+    store.fail = false;
+    CHECK(setup.submit(current, 50, profiles, phone, key, false) == Result::Ok);
+    CHECK(!setup.submit(current, 51, profiles, hidden, key, false));
+    CHECK(!profiles.next(nullptr, 0, 0));
+    const Signal scan[] = {{"Absent phone", Security::Wpa2, -60}};
+    CHECK(profiles.next(scan, 1, 0) == 0);
+
+    auto transient = setup.start(60);
+    CHECK(setup.submit(transient, 70, profiles, hidden, key, true) == Result::Ok);
+    CHECK(profiles.next(nullptr, 0, 0) == temporary && store.writes == 1);
+    auto open = setup.start(80);
+    CHECK(setup.submit(open, 90, profiles, {"Guest", Security::Open}, "", false)
+          == Result::ApprovalRequired);
+    CHECK(!setup.submit(open, 90 + Setup::idle_ms, profiles, phone, key, false));
+
+    constexpr std::uint32_t start = UINT32_MAX - 100;
+    auto timed = setup.start(start);
+    CHECK(setup.activity(timed, start + Setup::idle_ms - 1));
+    CHECK(!setup.expire(start + 2 * Setup::idle_ms - 2));
+    CHECK(setup.expire(start + 2 * Setup::idle_ms - 1));
+    CHECK(!setup.activity(timed, start + 2 * Setup::idle_ms));
+    return store.writes == 1;
+}
+
 bool wifi_scenario()
 {
+    CHECK(setup_scenario());
     using S = Security;
     using R = Result;
     static FakeStore store;
