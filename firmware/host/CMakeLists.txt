@@ -21,6 +21,11 @@ target_compile_features(controls_test PRIVATE cxx_std_17)
 target_include_directories(controls_test PRIVATE ../main)
 add_test(NAME controls_test COMMAND controls_test)
 
+add_executable(startup_test startup_test.cpp)
+target_compile_features(startup_test PRIVATE cxx_std_17)
+target_include_directories(startup_test PRIVATE ../main)
+add_test(NAME startup_test COMMAND startup_test)
+
 set(sim_default OFF)
 if(DEFINED ENV{GITHUB_ACTIONS})
     set(sim_default ON)

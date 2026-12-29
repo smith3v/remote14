@@ -1,5 +1,6 @@
 #include "board.hpp"
 #include "controls.hpp"
+#include "startup.hpp"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
@@ -18,31 +19,77 @@ esp_err_t read_axp(uint8_t reg, uint8_t &value)
     return i2c_master_transmit_receive(axp, &reg, 1, &value, 1, 30);
 }
 
-esp_err_t write_axp(uint8_t reg, uint8_t value)
-{
-    const uint8_t bytes[] = {reg, value};
-    return i2c_master_transmit(axp, bytes, sizeof(bytes), 30);
-}
+struct Hardware {
+    i2c_master_bus_handle_t bus;
+    lv_display_t *display;
 
-esp_err_t panel_reset()
-{
-    uint8_t id, enables, voltage;
-    ESP_RETURN_ON_ERROR(read_axp(3, id), tag, "AXP2101 ID");
-    ESP_RETURN_ON_FALSE(id == 0x4a, ESP_ERR_INVALID_RESPONSE, tag, "Unexpected PMIC");
-    ESP_RETURN_ON_ERROR(read_axp(0x90, enables), tag, "LDO enables");
-    ESP_RETURN_ON_ERROR(read_axp(0x94, voltage), tag, "ALDO3 voltage");
-    // R16 connects ALDO3 to LCD_RESET. Use the schematic's 3 V setting.
-    ESP_RETURN_ON_ERROR(write_axp(0x94, (voltage & 0xe0) | 25), tag, "ALDO3 voltage");
-    for (bool high : {true, false, true}) {
-        ESP_RETURN_ON_ERROR(write_axp(0x90, high ? enables | 4 : enables & ~4), tag, "ALDO3");
-        vTaskDelay(pdMS_TO_TICKS(100));
+    bool read(uint8_t reg, uint8_t &value)
+    {
+        auto err = read_axp(reg, value);
+        if (err != ESP_OK)
+            ESP_LOGE(tag, "AXP2101 read 0x%02x: %s", reg, esp_err_to_name(err));
+        return err == ESP_OK;
     }
-    return ESP_OK;
-}
+
+    bool write(uint8_t reg, uint8_t value)
+    {
+        const uint8_t bytes[] = {reg, value};
+        auto err = i2c_master_transmit(axp, bytes, sizeof(bytes), 30);
+        if (err != ESP_OK)
+            ESP_LOGE(tag, "AXP2101 write 0x%02x: %s", reg, esp_err_to_name(err));
+        return err == ESP_OK;
+    }
+
+    void mismatch(uint8_t reg, uint8_t expected, uint8_t actual)
+    {
+        ESP_LOGE(tag, "AXP2101 0x%02x expected 0x%02x, got 0x%02x", reg, expected, actual);
+    }
+
+    void delay_ms(unsigned ms) { vTaskDelay(pdMS_TO_TICKS(ms)); }
+
+    bool configure_qspi()
+    {
+        ESP_LOGI(tag, "AXP2101 ID verified, configuring QSPI at 40 MHz");
+        if (configure_panel_io(display) != ESP_OK) return false;
+        ESP_LOGI(tag, "QSPI ready, resetting CO5300 via ALDO3");
+        return true;
+    }
+
+    bool start_display()
+    {
+        ESP_LOGI(tag, "ALDO3 3000 mV and reset registers verified");
+        return start_panel(display) == ESP_OK;
+    }
+
+    bool start_touch()
+    {
+        ESP_LOGI(tag, "CST9220 reset and probe (0x5a), reports at 400 kHz");
+        for (int level : {1, 0, 1}) {
+            if (gpio_set_level(reset, level) != ESP_OK) {
+                ESP_LOGE(tag, "CST9220 reset failed");
+                return false;
+            }
+            delay_ms(200);
+        }
+        i2c_device_config_t dev{};
+        dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
+        dev.scl_speed_hz = 400000;
+        dev.device_address = 0x5a;
+        auto err = i2c_master_probe(bus, dev.device_address, 100);
+        if (err == ESP_OK) err = i2c_master_bus_add_device(bus, &dev, &cst);
+        if (err != ESP_OK) {
+            ESP_LOGE(tag, "CST9220 probe or registration failed: %s", esp_err_to_name(err));
+            return false;
+        }
+        ESP_LOGI(tag, "CST9220 detected");
+        return true;
+    }
+};
 }
 
-esp_err_t start_board()
+esp_err_t start_board(lv_display_t *display)
 {
+    ESP_LOGI(tag, "Configuring GPIO and I2C");
     gpio_config_t pins{};
     pins.mode = GPIO_MODE_INPUT;
     pins.pin_bit_mask = (1ULL << key) | (1ULL << pwr);
@@ -63,18 +110,12 @@ esp_err_t start_board()
     ESP_RETURN_ON_ERROR(i2c_new_master_bus(&bus, &handle), tag, "I2C");
     i2c_device_config_t dev{};
     dev.dev_addr_length = I2C_ADDR_BIT_LEN_7;
-    dev.scl_speed_hz = 400000;
+    dev.scl_speed_hz = 100000;
     dev.device_address = 0x34;
     ESP_RETURN_ON_ERROR(i2c_master_bus_add_device(handle, &dev, &axp), tag, "AXP2101");
-    ESP_RETURN_ON_ERROR(panel_reset(), tag, "panel reset");
-
-    for (int level : {1, 0, 1}) {
-        ESP_RETURN_ON_ERROR(gpio_set_level(reset, level), tag, "touch reset");
-        vTaskDelay(pdMS_TO_TICKS(200));
-    }
-    dev.device_address = 0x5a;
-    ESP_RETURN_ON_ERROR(i2c_master_probe(handle, dev.device_address, 100), tag, "CST9220");
-    return i2c_master_bus_add_device(handle, &dev, &cst);
+    ESP_LOGI(tag, "Checking AXP2101 (0x34) at 100 kHz");
+    Hardware hw{handle, display};
+    return start_peripherals(hw) ? ESP_OK : ESP_FAIL;
 }
 
 void read_power(View &view)

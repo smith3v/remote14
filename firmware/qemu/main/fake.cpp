@@ -25,14 +25,9 @@ constexpr Tap scenario[] = {
 };
 }
 
-esp_err_t start_board()
+esp_err_t start_board(lv_display_t *display)
 {
     puts("REMOTE14_QEMU_START");
-    return ESP_OK;
-}
-
-esp_err_t start_panel(lv_display_t *display)
-{
     lv_display_set_flush_cb(display, [](lv_display_t *d, const lv_area_t *, uint8_t *) {
         ++flushes;
         lv_display_flush_ready(d);

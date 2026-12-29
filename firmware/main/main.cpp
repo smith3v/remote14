@@ -21,8 +21,8 @@ extern "C" void app_main()
         return;
     }
     sample_memory("display");
-    ESP_LOGI("remote14", "Starting AXP2101, GPIO, CST9220 and CO5300");
-    if (start_board() != ESP_OK || start_panel(display) != ESP_OK) {
+    ESP_LOGI("remote14", "Starting board");
+    if (start_board(display) != ESP_OK) {
         ESP_LOGE("remote14", "Board initialization failed. Offline unavailable");
         sample_memory("failed");
         return;

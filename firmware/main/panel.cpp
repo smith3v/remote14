@@ -51,7 +51,7 @@ bool sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *cont
 }
 }
 
-esp_err_t start_panel(lv_display_t *display)
+esp_err_t configure_panel_io(lv_display_t *display)
 {
     spi_bus_config_t bus{};
     bus.sclk_io_num = 0;
@@ -72,6 +72,12 @@ esp_err_t start_panel(lv_display_t *display)
     cfg.on_color_trans_done = sent;
     cfg.user_ctx = display;
     ESP_RETURN_ON_ERROR(esp_lcd_new_panel_io_spi(SPI2_HOST, &cfg, &io), tag, "QSPI");
+    return ESP_OK;
+}
+
+esp_err_t start_panel(lv_display_t *display)
+{
+    ESP_LOGI(tag, "Sending sleep out");
 
     ESP_RETURN_ON_ERROR(command(0x11), tag, "sleep out");
     vTaskDelay(pdMS_TO_TICKS(600));
@@ -85,6 +91,7 @@ esp_err_t start_panel(lv_display_t *display)
     ESP_RETURN_ON_ERROR(window({0, 0, 479, 479}), tag, "window");
     ESP_RETURN_ON_ERROR(command(0x29), tag, "display on");
     vTaskDelay(pdMS_TO_TICKS(100));
+    ESP_LOGI(tag, "Display on command sent (480x480 RGB565, brightness 0x60)");
     lv_display_add_event_cb(display, align_area, LV_EVENT_INVALIDATE_AREA, nullptr);
     lv_display_set_flush_cb(display, flush);
     return ESP_OK;

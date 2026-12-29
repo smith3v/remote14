@@ -71,6 +71,26 @@ Exit with Ctrl+]. For recovery disconnect USB, hold BOOT, reconnect,
 release BOOT and identify the port again. Repeat the checks with a known
 good bundle of the same layout. Reconnect without BOOT. Do not erase flash.
 
+## Reading the USB startup log
+
+On the physical board, look for these stages in order. If startup stops,
+save the first error and the preceding stage before retrying.
+
+| Log fragment | What it confirms |
+| --- | --- |
+| `Checking AXP2101` | GPIO and I²C setup completed. PMIC access uses 100 kHz. |
+| `AXP2101 ID verified` | Register 0x03 returned 0x4a. QSPI setup starts next. |
+| `QSPI ready` | SPI2 and panel CS are configured before reset. |
+| `ALDO3 3000 mV and reset registers verified` | The voltage setting and all three enable writes matched on readback. |
+| `Sending sleep out` → `Display on command sent` | The CO5300 command sequence completed on the host. Check the image visually. |
+| `CST9220 detected` | Touch responded to the probe. Verify actual touches separately. |
+| `Offline ready. Radios off` | The menu started. |
+
+An AXP2101 mismatch logs the register, expected byte and actual byte.
+Readback checks configuration only. It cannot measure voltage or pulse
+width. A failed touch probe still prevents menu rendering even after the
+display commands were sent. Check the log before diagnosing a blank panel.
+
 ## First USB session (#5)
 
 - Save sanitized boot output, including the 12-character version prefix,

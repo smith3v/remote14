@@ -31,9 +31,7 @@ void flush(lv_display_t *display, const lv_area_t *area, uint8_t *data)
 }
 }
 
-esp_err_t start_board() { return ESP_OK; }
-
-esp_err_t start_panel(lv_display_t *display)
+esp_err_t start_board(lv_display_t *display)
 {
     lv_display_set_flush_cb(display, flush);
     return ESP_OK;

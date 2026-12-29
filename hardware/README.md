@@ -39,13 +39,20 @@ CO5300 and CST9220 we use its board-specific QSPI commands and I²C report
 layout directly with ESP-IDF 5.4.2. No floating board packages. Check these
 assumptions against the received unit before considering it supported.
 
-- SPI2 at 40 MHz, SD deselected on GPIO6. Brightness register 0x51 starts
-  at 0x60. The panel is write-only here. Successful transmission alone
-  cannot establish display operation.
-- AXP2101 at 0x34. J4 LCD_RESET runs through R16 to ALDO3. Use the
-  schematic table value of 3.0 V instead of the example setting of 3.3 V.
-  Leave charging, other rails and shutdown policy unchanged. No cell.
-- Touch at 0x5a is polled on the shared bus. GPIO5 interrupt is unused.
+- Check AXP2101 at 0x34 (100 kHz) for ID 0x4a before any PMIC write.
+  Configure SPI2 at 40 MHz and CS on GPIO15 before resetting the panel.
+  Keep SD deselected on GPIO6.
+- J4 LCD_RESET runs through R16 to ALDO3. Use the schematic table value
+  of 3.0 V (0x94 bits 4–0 = 25). The example uses 3.3 V. Toggle 0x90
+  bit 2 on, off and on with a 100 ms delay after each verified write.
+  Preserve the other bits and compare the entire register after each
+  write to 0x94 or 0x90. Abort on a bus error or mismatch. Leave
+  charging, other rails and shutdown policy unchanged. No cell.
+- Send CO5300 sleep out, wait 600 ms, configure RGB565 and the full
+  window, send display on and wait 100 ms before starting touch.
+  Brightness register 0x51 starts at 0x60. The panel is write-only here.
+  Successful transmission alone cannot establish display operation.
+- Touch at 0x5a is polled at 400 kHz on the shared bus. GPIO5 interrupt is unused.
   Check all corners, drag cancellation and axis direction. Verify release
   reports have zero contacts and marker 0xab. Malformed frames cancel taps.
 - Key3 on GPIO10 is active low. Key2 drives PWRON and reaches GPIO18
