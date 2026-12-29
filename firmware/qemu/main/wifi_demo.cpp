@@ -166,7 +166,8 @@ void draw(View &view)
             label(paper, "QR unavailable", night, LV_FONT_DEFAULT);
         }
         text("Remote14-QEMU   /   Simulated access point", 322);
-        text("http://192.168.4.1   /   5 min idle timeout", 352, muted);
+        lv_label_set_text_fmt(text("", 352, muted), "http://%s   /   5 min idle timeout",
+                              Setup::ap_address);
         control(cancel_setup, "Cancel setup");
         sample_memory("setup_qr");
         return;

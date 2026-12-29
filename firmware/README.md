@@ -175,8 +175,9 @@ Deleting a profile persists. Removing the build directory (including with
 
 Choose **Settings → Setup** to preview a simulated Wi-Fi join QR. Reopening
 setup generates a new demo password. Cancel or wait five idle minutes to
-return to the network list. The QR and fallback address are for display
-testing only. QEMU does not broadcast the network or serve a web page.
+return to the network list. The QR and fallback URL `http://192.168.14.14`
+are for display testing only. QEMU does not broadcast the network or serve
+a web page.
 The native and C6 smoke scenarios inject manual profile submissions directly
 to test a hidden network, a phone hotspot that is still off, cancellation,
 stale submissions, storage failure, completion and timeout across clock wrap.

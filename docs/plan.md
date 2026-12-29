@@ -91,7 +91,8 @@ initial Offline image independent of network initialization.
 1. [#9](https://github.com/smith3v/remote14/issues/9) Manage prioritized saved profiles and RAM-only **Use once**
    credentials. Support known open networks by explicit approval.
 2. [#10](https://github.com/smith3v/remote14/issues/10) Offer a temporary protected setup network, QR code and
-   local web page. Accept a manually entered hotspot that is still off.
+   local web page at `http://192.168.14.14`. Accept a manually entered
+   hotspot that is still off.
 3. [#11](https://github.com/smith3v/remote14/issues/11) Check the configured service over HTTPS. Skip captive
    portals, bound retries and keep a healthy link during play.
 

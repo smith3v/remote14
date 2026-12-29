@@ -8,6 +8,7 @@ namespace remote14::wifi {
 class Setup {
 public:
     using Session = std::uint64_t;
+    static constexpr char ap_address[] = "192.168.14.14";
     static constexpr std::uint32_t idle_ms = 5 * 60 * 1000;
 
     Session start(std::uint32_t now)
