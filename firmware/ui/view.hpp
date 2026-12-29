@@ -40,7 +40,6 @@ private:
     Offline offline_;
     Power power_ = Power::Unknown;
     unsigned percent_ = 0;
-    bool dragged_ = false;
     bool network_ = false;
     lv_obj_t *status_ = nullptr;
     lv_obj_t *wifi_ = nullptr;

@@ -171,18 +171,42 @@ void smoke()
     repeat.key.repeat = 1;
     event(repeat);
     key(SDLK_a);
-    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
-    SDL_Event motion{};
-    motion.type = SDL_MOUSEMOTION;
-    motion.motion.x = 110;
-    motion.motion.y = 170;
-    event(motion);
-    pointer(SDL_MOUSEBUTTONUP, 110, 110);
-    pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
-    pointer(SDL_MOUSEBUTTONUP, 360, 110);
     check(1, 1);
+    auto stroke = [&](int x, int y, int mid_x, int mid_y, int end_x, int end_y) {
+        const auto before = view.snapshot();
+        pointer(SDL_MOUSEBUTTONDOWN, x, y);
+        SDL_Event motion{};
+        motion.type = SDL_MOUSEMOTION;
+        motion.motion.x = mid_x;
+        motion.motion.y = mid_y;
+        event(motion);
+        pointer(SDL_MOUSEBUTTONUP, end_x, end_y);
+        const auto after = view.snapshot();
+        require(before.page == after.page && before.locked == after.locked &&
+                before.home == after.home && before.away == after.away, "Drag changed state");
+    };
+    // Include real C6 paths, a return to the start, and drags inside one control.
+    stroke(405, 144, 397, 203, 422, 340);
+    stroke(327, 139, 368, 263, 404, 441);
+    stroke(138, 70, 139, 132, 204, 461);
+    stroke(330, 13, 329, 45, 384, 448);
+    stroke(180, 60, 192, 125, 363, 441);
+    stroke(110, 110, 110, 170, 110, 110);
+    stroke(110, 110, 110, 135, 110, 200);
+    stroke(110, 210, 110, 170, 110, 120);
+    stroke(110, 110, 170, 110, 210, 110);
+    stroke(350, 300, 350, 325, 350, 350);
+    stroke(110, 110, 110, 123, 110, 110);
+    // A lift can be the only sample showing displacement.
     pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
     pointer(SDL_MOUSEBUTTONUP, 110, 200);
+    check(1, 1);
+    key(SDLK_RETURN);
+    check(1, 0);
+    pointer(SDL_MOUSEBUTTONDOWN, 350, 110);
+    pointer(SDL_MOUSEBUTTONUP, 362, 122);
+    check(1, 1);
+    tap(100, 320);
     check(0, 1);
     tap(100, 320);
     key(SDLK_j);
@@ -216,6 +240,8 @@ void smoke()
     require(count_labels(screen, "MAX") == 2, "Both teams capped");
     pointer(SDL_MOUSEBUTTONDOWN, 350, 110);
     pointer(SDL_MOUSEBUTTONUP, 350, 200);
+    check(99, 99);
+    tap(350, 320);
     check(99, 98);
     tap(100, 160);
     key(SDLK_RETURN);
@@ -229,6 +255,8 @@ void smoke()
             count_labels(screen, "Wi-Fi available") == 1, "Wi-Fi does not change mode");
     tap(240, 420);
     require(view.snapshot().locked, "Lock");
+    stroke(405, 144, 397, 203, 422, 340);
+    check(98, 98);
     tap(100, 160);
     key(SDLK_a);
     key(SDLK_r);

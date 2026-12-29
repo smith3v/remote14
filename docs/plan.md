@@ -28,7 +28,7 @@ artifact clearly separated.
    fresh start, select Offline without setup. Show OFFLINE, Home and Away at
    0–0. Exercise independent scoring within 0–99, correction, one-step
    undo of additions and subtractions, rapid input, lock, exit warning
-   and reset cancellation. One gesture produces one action. Offline never
+   and reset cancellation. A tap acts once on release. Swipes do nothing. Offline never
    creates sets, match history or pending uploads.
 4. [#24](https://github.com/smith3v/remote14/issues/24) Start the SRAM budget after #4. Use partial rendering without
    PSRAM, record static memory use and integrate heap and stack diagnostics
