@@ -1,5 +1,8 @@
 #include "board.hpp"
 #include "controls.hpp"
+#ifdef REMOTE14_TOUCH_TRACE
+#include "touch_trace.hpp"
+#endif
 #include "startup.hpp"
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
@@ -82,6 +85,9 @@ struct Hardware {
             return false;
         }
         ESP_LOGI(tag, "CST9220 detected");
+#ifdef REMOTE14_TOUCH_TRACE
+        ESP_LOGI("CST9220", "USB touch trace enabled (0xd000, 10 bytes)");
+#endif
         return true;
     }
 };
@@ -142,8 +148,15 @@ void read_controls(View &view, uint32_t now)
     }
     const uint8_t reg[] = {0xd0, 0};
     uint8_t frame[10];
-    bool ok = i2c_master_transmit_receive(cst, reg, sizeof(reg), frame, sizeof(frame), 30) == ESP_OK;
-    switch (touch.update(ok ? frame : nullptr)) {
+    const auto err = i2c_master_transmit_receive(cst, reg, sizeof(reg), frame, sizeof(frame), 30);
+    const auto *report = err == ESP_OK ? frame : nullptr;
+    const auto motion = touch.update(report);
+#ifdef REMOTE14_TOUCH_TRACE
+    static TouchTrace trace;
+    if (trace.sample(now, report, err, motion, touch))
+        ESP_LOGI("CST9220", "%s %s", esp_err_to_name(err), trace.line);
+#endif
+    switch (motion) {
     case Motion::Press: view.press(touch.x, touch.y); break;
     case Motion::Move: view.move(touch.x, touch.y); break;
     case Motion::Release: view.release(touch.x, touch.y); break;

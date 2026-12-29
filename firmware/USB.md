@@ -91,14 +91,44 @@ Readback checks configuration only. It cannot measure voltage or pulse
 width. A failed touch probe still prevents menu rendering even after the
 display commands were sent. Check the log before diagnosing a blank panel.
 
+## Diagnose missing touches
+
+Use a local diagnostic build only on a backed-up development board. From
+the source checkout, `make build TOUCH_TRACE=1` compiles without flashing.
+After the checks above, `make flash TOUCH_TRACE=1 PORT=...` rebuilds and
+writes it. For an already packaged diagnostic build, use `flash-bundle`
+with that directory instead. The option is compiled in. Opening the monitor
+cannot enable it on a normal image.
+
+Run `make monitor PORT=...` and look for `CST9220: USB touch trace enabled`.
+Wait three seconds, tap the center of Offline, wait, then hold for one
+second and release. Capture the CST9220 lines before and after each gesture.
+No additional I²C transactions are issued.
+
+- `raw` contains all ten bytes read from 0xd000 in wire order. `n` is the
+  masked contact count and `code` the low nibble of byte 0.
+- `press`, `move` and `release` include screen coordinates. A one-point release uses its final coordinates.
+  A zero-contact release uses the last accepted point. `-1,-1` means no accepted point for this sample.
+- `cancel-marker`, `cancel-count`, `cancel-code` and `cancel-range` identify
+  rejected reports. `blocked` waits for a valid lift or zero-contact frame. A bus
+  failure shows the ESP-IDF error name and omits the unread bytes.
+- Identical idle samples repeat every two seconds. Changing samples of the
+  same event are throttled to 100 ms. At most 20 lines per one-second window
+  are printed. `skipped` counts omitted samples. Logging can affect timing.
+
+Use a normal build after diagnosis to stop logging touch coordinates.
+
 ## First USB session (#5)
 
 - Save sanitized boot output, including the 12-character version prefix,
   startup memory samples and "Offline ready. Radios off". Record full SHA,
   revision, USB source, brightness (0x60) and radio state. Stop on errors.
 - Check colors, orientation, clipping, touch corners and release. Start
-  Offline at 0–0. Alternate taps, swipe down, try minus at zero, KEY Undo,
-  short PWR lock, blocked taps and unlock. Verify one action per release.
+  Offline at 0–0. Alternate taps, try minus at zero, KEY Undo, short PWR
+  lock, blocked taps and unlock. Verify one action per tap on release.
+- With both scores above zero, swipe in each direction inside a score,
+  across teams and over minus and the footer. Drag away and back. Verify
+  no score or page changes, then check KEY still undoes the last tap.
 - Cancel and confirm reset and exit. Check USB status and recovery mode.
   Power cycle and verify a fresh 0–0 without provisioning.
 - Follow USB memory measurements in firmware/README.md for repeated runs.

@@ -53,8 +53,10 @@ assumptions against the received unit before considering it supported.
   Brightness register 0x51 starts at 0x60. The panel is write-only here.
   Successful transmission alone cannot establish display operation.
 - Touch at 0x5a is polled at 400 kHz on the shared bus. GPIO5 interrupt is unused.
-  Check all corners, drag cancellation and axis direction. Verify release
-  reports have zero contacts and marker 0xab. Malformed frames cancel taps.
+  Check all corners, drag cancellation and axis direction. The first USB trace showed
+  blank reports before the first touch, then byte 0 changing from 0x06 to
+  0x00 on lift with count 1 and marker 0xab. Accept zero-contact reports
+  with the same marker too. Malformed frames cancel taps.
 - Key3 on GPIO10 is active low. Key2 drives PWRON and reaches GPIO18
   through T1, active high. Both use a provisional 30 ms debounce. KEY
   release enters Offline or undoes one change. PWR release within 800 ms

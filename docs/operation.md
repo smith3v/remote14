@@ -13,7 +13,7 @@ Never attach it to a new match or mix it with Offline.
 
 Always show **OFFLINE**, **Home** and **Away** in text. Start a new counter
 at 0–0. Each team scores independently from 0 to 99. Disable subtraction
-at 0 and addition at 99. A downward swipe still subtracts at 99.
+at 0 and addition at 99. The −1 button still works at 99.
 Ask before clearing both scores. There are no sets, winners, team setup,
 match history or later server uploads. Joining Wi-Fi changes nothing.
 A future linked board could mirror both totals and submit button presses.
@@ -52,9 +52,9 @@ current even while the stream is behind.
 | Input | Proposed result |
 | --- | --- |
 | Tap a team's score | Add one point to that team |
-| Swipe down within a team | Subtract one point, without also firing a tap |
+| Tap a team's −1 button | Subtract one point from that team |
 | User button (KEY) | Undo the latest Offline score change or the last eligible point in a Dash14 set |
-| Swipe up | Open actions appropriate to the current mode |
+| Swipe in any direction | Cancel the tap without triggering an action |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
 Represent undo as a correction. Never erase a confirmed event. Disable undo

@@ -14,7 +14,7 @@ if [[ $(uname -sm) == "Linux x86_64" ]]; then
     export PATH="$PWD/build/tools/$package/bin:$PATH"
 fi
 idf.py -B build/c6 set-target esp32c6
-idf.py -B build/c6 build
+idf.py -B build/c6 -DREMOTE14_TOUCH_TRACE="${TOUCH_TRACE:-0}" build
 idf.py -B build/c6 size | tee build/c6/size.txt
 python -m esp_idf_size.ng --format json2 build/c6/remote14.map > build/c6/size.json
 python check_build.py | tee -a build/c6/size.txt

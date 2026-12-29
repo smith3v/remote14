@@ -11,6 +11,7 @@ help:
 	@echo "make test-qemu     Run the isolated ESP32-C6 Offline smoke test"
 	@echo "make sim-qemu      Try the firmware on an emulated ESP32-C6"
 	@echo "make build         Build and check the C6 image"
+	@echo "make build TOUCH_TRACE=1  Build with CST9220 USB diagnostics"
 	@echo "make probe   PORT=...  Identify the chip and flash"
 	@echo "make backup  PORT=...  Read 16 MiB twice and save a verified flash copy"
 	@echo "make flash   PORT=...  Build and flash the C6 image"

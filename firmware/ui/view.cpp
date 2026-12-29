@@ -158,7 +158,6 @@ void View::dispatch(Input input)
 
 void View::press(int x, int y)
 {
-    dragged_ = false;
     pressed_ = true;
     x_ = x;
     y_ = y;
@@ -166,16 +165,8 @@ void View::press(int x, int y)
 
 void View::move(int x, int y)
 {
-    if (!pressed_) return;
-    if (std::abs(x - x_) > 12 || std::abs(y - y_) > 12) dragged_ = true;
-    if (!dragged_) return;
-    if (snapshot().page != Page::Counter) return cancel();
-    // Allow a downward correction only while staying on the same score.
-    if ((home.contains(x_, y_) && home.contains(x, y)) ||
-        (away.contains(x_, y_) && away.contains(x, y))) {
-        if (y >= y_ - 12 && std::abs(x - x_) <= 32) return;
-    }
-    cancel();
+    // Once a drag leaves the tap tolerance, returning cannot restore the tap.
+    if (pressed_ && (std::abs(x - x_) > 12 || std::abs(y - y_) > 12)) cancel();
 }
 
 void View::release(int x, int y)
@@ -195,9 +186,7 @@ void View::release(int x, int y)
     } else if (!s.locked) {
         if (hit(home) || hit(away)) {
             const Team side = hit(home) ? Team::Home : Team::Away;
-            if (y - y_ >= 48) dispatch({Action::Subtract, side});
-            else if (!dragged_)
-                dispatch({Action::Add, side});
+            dispatch({Action::Add, side});
         } else if (hit(minus_home)) dispatch({Action::Subtract});
         else if (hit(minus_away)) dispatch({Action::Subtract, Team::Away});
         else if (hit(leave)) dispatch({Action::Leave});
