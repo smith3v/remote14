@@ -64,8 +64,11 @@ void connect(std::optional<Slot> manual)
     link.reset();
     bool portal = false;
     notice = "No eligible networks";
-    while (auto slot = manual ? manual : policy.poll(profiles, networks, count, 0)) {
-        const auto result = join(*slot);
+    for (;;) {
+        auto attempt = manual ? std::optional<Attempt>{} : policy.poll(profiles, networks, count, 0);
+        if (!manual && !attempt) return;
+        const Slot slot = manual ? *manual : attempt->slot;
+        const auto result = join(slot);
         if (result == Outcome::Healthy) {
             link = slot;
             notice = portal ? "Gym needs login - switched network" : "Simulated networks";
@@ -74,7 +77,7 @@ void connect(std::optional<Slot> manual)
         portal |= result == Outcome::Portal;
         notice = portal ? "Gym - login required" : "Check password";
         if (manual) return;
-        policy.report(result);
+        policy.report(*attempt, result);
     }
 }
 
