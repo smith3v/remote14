@@ -72,8 +72,8 @@ bool NvsStore::read_key(Slot i, std::string &key)
 bool NvsStore::write(Slot i, const Profile &p, std::string_view key)
 {
     Record r{};
-    if (i >= saved_limit || p.ssid.empty() || p.ssid.size() > sizeof(r.name) ||
-        key.size() > sizeof(r.key) || (p.security == Security::Open) != key.empty()) return false;
+    if (i >= saved_limit || !valid_credentials(p, key) ||
+        p.ssid.size() > sizeof(r.name) || key.size() > sizeof(r.key)) return false;
     r.version = 1;
     r.security = uint8_t(p.security);
     r.flags = p.hidden | (p.automatic << 1);

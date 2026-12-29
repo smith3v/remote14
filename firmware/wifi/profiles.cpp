@@ -1,6 +1,18 @@
 #include "profiles.hpp"
 
 namespace remote14::wifi {
+bool valid_credentials(const Profile &p, std::string_view key)
+{
+    if (p.ssid.empty() || p.ssid.size() > 32 || p.ssid.find('\0') != std::string::npos ||
+        key.size() > 64 || key.find('\0') != std::string_view::npos) return false;
+    switch (p.security) {
+    case Security::Open: return key.empty();
+    case Security::Wpa2:
+    case Security::Wpa3: return !key.empty();
+    }
+    return false;
+}
+
 bool Profiles::load()
 {
     ready_ = false;
@@ -18,10 +30,8 @@ const Profile *Profiles::get(Slot i) const
 Result Profiles::put(const Profile &p, std::string_view key, bool once, bool approve_open)
 {
     if (!ready_) return Result::StorageError;
+    if (!valid_credentials(p, key)) return Result::Invalid;
     const bool open = p.security == Security::Open;
-    if (p.ssid.empty() || p.ssid.size() > 32 || p.ssid.find('\0') != std::string::npos ||
-        key.size() > 64 || key.find('\0') != std::string_view::npos || open != key.empty())
-        return Result::Invalid;
     if (open && !approve_open) return Result::ApprovalRequired;
 
     Slot target = temporary;

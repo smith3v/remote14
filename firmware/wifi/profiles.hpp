@@ -16,6 +16,9 @@ struct Profile {
     bool automatic = true;
 };
 
+// Shared by the profile manager and the persistence boundary.
+bool valid_credentials(const Profile &, std::string_view key);
+
 struct Signal {
     std::string_view ssid;
     Security security;

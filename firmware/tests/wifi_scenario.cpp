@@ -67,6 +67,15 @@ bool wifi_scenario()
         CHECK(p.put({"Phone", S::Wpa2}, key, false) == R::Downgrade);
         CHECK(p.put({"", S::Wpa2}, key, false) == R::Invalid);
         CHECK(p.put(venue, "", false) == R::Invalid);
+        // Unknown mode codes must never replace a readable record, even if
+        // narrowing the code to a byte would produce a known mode.
+        for (int code : {3, 256, 257}) {
+            const Profile invalid{"Phone", static_cast<S>(code)};
+            CHECK(p.put(invalid, key, false) == R::Invalid);
+            CHECK(p.put(invalid, key, true) == R::Invalid);
+        }
+        CHECK(store.writes == 3 && !p.get(temporary));
+        CHECK(p.load() && p.get(1) && p.get(1)->security == S::Wpa3);
         CHECK(!p.signal(0, scan, 3) && p.next(scan, 3, 0) == 1);
         CHECK(p.signal(0, scan, 5) == -70 && p.next(scan, 5, 0) == 0);
         CHECK(p.next(scan, 5, 1) == 1 && !p.next(scan, 5, 3));
