@@ -214,7 +214,15 @@ void smoke()
     require(flushed && flushed < 480 * 480, "Partial pointer redraw");
     require(count_labels(screen, "-1", true) == 1, "Independent correction controls");
     check_feedback(100, 320, "Home-1");
+    decision(view.press(350, 150), "pressed", "Away");
     key(SDLK_RETURN);
+    require(!view.release(350, 150).decision, "KEY did not cancel held tap");
+    check(0, 0);
+    decision(view.press(110, 150), "pressed", "Home");
+    key(SDLK_l);
+    require(view.snapshot().locked, "Power did not lock during tap");
+    key(SDLK_l);
+    require(!view.release(110, 150).decision, "Power did not cancel held tap");
     check(0, 0);
     SDL_Event repeat{};
     repeat.type = SDL_KEYDOWN;
