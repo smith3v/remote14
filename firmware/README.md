@@ -33,8 +33,18 @@ display-only. The driver receives the original SSID bytes.
   priority (1–16, higher first), Auto-connect (**On** or **Off**)
   and network visibility, then tap **Save**.
   These settings persist without reconnecting. **Off** disconnects Wi-Fi.
-  On startup the radio stays off until Settings is opened. Reconnect manually
-  after a restart. Automatic failover is a separate milestone.
+  On startup the radio stays off until Settings is opened.
+- While disconnected, **Saved → Auto** starts a session if at least one
+  saved profile allows Auto-connect. The station tries matching visible
+  networks and configured hidden networks in priority order, allowing up
+  to eight seconds for each join. After link loss it retries the previous
+  network twice, skipping further retries on authentication failure. It
+  then tries alternatives and waits 30 seconds before a new scan if none
+  work. The station keeps a working link when a preferred network returns.
+- **Back** keeps Auto running during scoring. Reopen Settings to see
+  the active network. **Off** stops after the current attempt and disconnects.
+  Start Auto again after a reboot. Auto currently checks Wi-Fi and IPv4 only.
+  A captive portal can still appear connected until the HTTPS step of #11.
 - **Retry** repeats a failed join with the same credentials and save choice.
   Turn the hotspot on first. Leaving the form, switching to Saved or Rescan,
   or two minutes of inactivity clears unsaved input. A submitted request can

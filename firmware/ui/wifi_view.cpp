@@ -1,4 +1,5 @@
 #include "widgets.hpp"
+#include "../wifi/failover.hpp"
 #include <cstring>
 
 namespace remote14 {
@@ -8,6 +9,7 @@ using wifi::Job;
 using wifi::Status;
 constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
 constexpr Rect more{198, 398, 83, 68}, add{286, 398, 74, 68}, rescan{365, 398, 110, 68};
+constexpr Rect start_auto{286, 398, 78, 68};
 constexpr Rect options{28, 146, 424, 66};
 constexpr Rect less{28, 102, 78, 64}, plus{374, 102, 78, 64};
 constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
@@ -29,6 +31,7 @@ constexpr const char *layouts[] = {
 const char *message(Status status)
 {
     switch (status) {
+    case Status::Waiting: return "Retrying in 30 seconds";
     case Status::Updated: return "Settings saved";
     case Status::Missing: return "Not found. Check hotspot.";
     case Status::Auth: return "Check password and security.";
@@ -65,6 +68,7 @@ void View::submit(Job job)
     job_ = job;
     results_ = nullptr;
     scanning_ = scanner_->start(job, selection_, {password_, length_});
+    if (!scanning_) auto_active_ = false;
     retry_ = scanning_ && (job == Job::Once || job == Job::Remember || job == Job::Connect);
     if (!retry_) clear_draft();
     offset_ = 0;
@@ -75,6 +79,15 @@ bool View::poll_scan()
 {
     if (!scanning_) {
         if (scanner_ && network_ != scanner_->connected()) network(scanner_->connected());
+        if (auto_active_ && !network_ && !(scan_open_ && pressed_)) {
+            const bool waiting = results_->status == Status::Waiting;
+            const auto delay = waiting ? wifi::rescan_delay_ms : 1000u;
+            if (lv_tick_elaps(auto_finished_) >= delay) {
+                submit(waiting ? Job::AutoStart : Job::AutoNext);
+                if (scan_open_) draw();
+                else network(false);
+            }
+        }
         if (scan_open_ && (retry_ || screen_ == Screen::Ssid || screen_ == Screen::Security ||
                            screen_ == Screen::Password || screen_ == Screen::Edit) &&
             lv_tick_elaps(last_input_) >= 120000) {
@@ -91,7 +104,15 @@ bool View::poll_scan()
     scanning_ = false;
     network_ = scanner_->connected();
     const auto status = results_->status;
-    if (results_->shutdown_failed || (status != Status::Failed && status != Status::Missing &&
+    if (auto_active_) {
+        auto_finished_ = lv_tick_get();
+        if (results_->shutdown_failed || status == Status::Storage || auto_stopping_) {
+            auto_active_ = false;
+            if (auto_stopping_ && !results_->shutdown_failed) submit(Job::Disconnect);
+            auto_stopping_ = false;
+        }
+    }
+    if (!results_ || results_->shutdown_failed || (status != Status::Failed && status != Status::Missing &&
         status != Status::Auth && status != Status::Timeout)) clear_draft();
     if (scan_open_) draw();
     else network(network_);
@@ -112,16 +133,24 @@ bool View::scan_tap(int x, int y)
     const auto hit = [&](Rect r) { return r.contains(x, y); };
     if (!scan_open_) {
         scan_open_ = true;
-        if (!scanning_ && !(results_ && results_->shutdown_failed)) submit(Job::Scan);
+        if (!auto_active_ && !scanning_ && !(results_ && results_->shutdown_failed)) submit(Job::Scan);
         return true;
     }
     if (hit(back)) {
         clear_draft();
-        if (scanning_ || !results_ || results_->shutdown_failed || screen_ == Screen::Nearby)
+        if (auto_active_ || scanning_ || !results_ || results_->shutdown_failed || screen_ == Screen::Nearby)
             scan_open_ = false;
         else if (screen_ == Screen::Forget || screen_ == Screen::Edit) screen_ = Screen::Profile;
         else if (screen_ == Screen::Profile) screen_ = Screen::Saved;
         else { screen_ = Screen::Nearby; offset_ = 0; }
+        return true;
+    }
+    if (auto_active_ && hit(remove)) {
+        if (scanning_) auto_stopping_ = true;
+        else {
+            auto_active_ = false;
+            submit(Job::Disconnect);
+        }
         return true;
     }
     auto &prefs = selection_.preferences;
@@ -173,7 +202,10 @@ bool View::scan_tap(int x, int y)
     } else if (screen_ == Screen::Forget) submit(Job::Forget);
     else if (hit(rescan)) { clear_draft(); submit(Job::Scan); }
     else if (screen_ == Screen::Result && hit(action)) submit(retry_ ? job_ : Job::Disconnect);
-    else if (screen_ == Screen::Saved && hit(saved)) submit(Job::Disconnect);
+    else if (screen_ == Screen::Saved && hit(start_auto)) {
+        auto_active_ = true;
+        submit(Job::AutoStart);
+    } else if (screen_ == Screen::Saved && hit(saved)) submit(Job::Disconnect);
     else if (hit(saved)) { clear_draft(); offset_ = 0; screen_ = Screen::Saved; }
     else if (hit(add)) { clear_draft(); screen_ = Screen::Ssid; }
     else if (hit(more)) {
@@ -214,6 +246,22 @@ void View::draw_scan()
         return obj;
     };
     button(back, "Back");
+    if (auto_active_) {
+        text("Auto-connect", 78, mint);
+        if (auto_stopping_) {
+            text("Stopping after this attempt", 180);
+            return;
+        }
+        text(scanning_ ? "Trying saved networks..." : message(results_->status), 146);
+        if (results_ && results_->attempted != wifi::temporary) {
+            for (unsigned i = 0; i < results_->saved_count; ++i)
+                if (results_->saved[i].slot == results_->attempted)
+                    centered(results_->saved[i].name, 198);
+        }
+        text("Back keeps Auto running", 258, muted);
+        button(remove, "Off", amber);
+        return;
+    }
     if (scanning_) {
         text(job_ == Job::Scan ? "Looking for 2.4 GHz networks" :
              retry_ ? "Joining and waiting for IP..." : "Please wait...", 192);
@@ -302,6 +350,13 @@ void View::draw_scan()
     const bool stored = screen_ == Screen::Saved;
     if (!stored) button(add, "Add");
     if (stored && network_) button(saved, "Off", amber);
+    if (stored && !network_ && results_->storage) {
+        for (unsigned i = 0; i < results_->saved_count; ++i) {
+            if (!results_->saved[i].preferences.automatic) continue;
+            button(start_auto, "Auto", mint);
+            break;
+        }
+    }
     if (stored && !results_->storage) { text("Storage unavailable", 192); return; }
     if (!stored && results_->failed) { text("Scan failed", 192); return; }
     const auto &rows = stored ? results_->saved : results_->rows;

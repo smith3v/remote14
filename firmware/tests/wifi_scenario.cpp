@@ -1,4 +1,4 @@
-#include "failover.hpp"
+#include "auto_join.hpp"
 #include "station.hpp"
 #include <cstdio>
 
@@ -69,6 +69,49 @@ static bool station_scenario()
     deliver(station::got_ip);
     CHECK(bits & station::addressed);
     CHECK(!station::connected(bits, ""));
+    return true;
+}
+
+static bool auto_join_scenario(FakeStore &store)
+{
+    using S = Security;
+    Profiles profiles(store);
+    CHECK(profiles.load());
+    AutoJoin session;
+    // The strongest APs need not include the preferred saved network.
+    for (unsigned i = 0; i < 20; ++i) session.observe(profiles, {"Other", S::Open, -20});
+    session.observe(profiles, {"Guest", S::Open, -20}); // manual only
+    session.observe(profiles, {"Phone", S::Wpa3, -45});
+    session.observe(profiles, {"Venue", S::Wpa2, -80});
+    CHECK(session.next(profiles, 0) == 0);
+    session.addressed();
+    CHECK(session.linked() == 0 && !session.next(profiles, 30001));
+    session.failed();
+    session.begin_scan();
+    session.observe(profiles, {"Phone", S::Wpa3, -45});
+    session.observe(profiles, {"Venue", S::Open, -25}); // downgrade
+    CHECK(session.next(profiles, 31000) == 0);
+    session.failed();
+    CHECK(session.next(profiles, 32000) == 0);
+    session.failed();
+    CHECK(session.next(profiles, 33000) == 1);
+    session.addressed();
+    session.observe(profiles, {"Venue", S::Wpa2, -30});
+    CHECK(!session.next(profiles, 90000)); // no preemption
+    session.reset();
+    session.observe(profiles, {"Venue", S::Open, -25});
+    session.observe(profiles, {"Guest", S::Open, -20});
+    CHECK(!session.next(profiles, 100000));
+    session.observe(profiles, {"Venue", S::Wpa2, -45});
+    CHECK(!session.next(profiles, 129999));
+    CHECK(session.next(profiles, 130000) == 0);
+    session.failed(true);
+    CHECK(!session.linked() && !session.next(profiles, 131000));
+    session.reset();
+    CHECK(profiles.put({"Hidden", S::Wpa2, true, 1}, "synthetic", false) == Result::Ok);
+    CHECK(session.next(profiles, 0) == 3);
+    session.reset();
+    CHECK(profiles.forget(3));
     return true;
 }
 
@@ -162,6 +205,7 @@ bool wifi_scenario()
             return v.ssid == "Borrowed" && k == "temporary";
         }));
     }
+    CHECK(auto_join_scenario(store));
     Profiles reboot(store);
     store.fail = true;
     CHECK(!reboot.load() && !reboot.get(0));

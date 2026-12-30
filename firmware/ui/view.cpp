@@ -182,6 +182,11 @@ void View::power(Power source, unsigned percent)
 void View::network(bool available)
 {
     network_ = available;
+    if (auto_active_) {
+        const char *state = auto_stopping_ ? "Stopping..." : scanning_ ? "Connecting..." :
+            available ? "Auto connected" : "Auto waiting";
+        return lv_label_set_text(wifi_, state);
+    }
     if (scanning_) return lv_label_set_text(wifi_, job_ == wifi::Job::Scan ? "Scanning..." : "Working...");
     if (results_ && results_->shutdown_failed) return lv_label_set_text(wifi_, "Radio error");
 #ifdef REMOTE14_WIFI_DEMO

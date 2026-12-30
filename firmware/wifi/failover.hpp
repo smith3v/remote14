@@ -6,6 +6,8 @@ namespace remote14::wifi {
 // Only a verified, expected HTTPS response qualifies as Healthy.
 enum class Outcome { LinkLost, InvalidKey, Portal, CertificateError, Unauthorized, Outage, Healthy };
 
+inline constexpr std::uint32_t rescan_delay_ms = 30000;
+
 struct Attempt {
     Slot slot;
     std::uint64_t id;
@@ -28,7 +30,7 @@ public:
     {
         if (blocked_ || current_) return {};
         if (paused_) {
-            if (now_ms - paused_at_ < 30000) return {};
+            if (now_ms - paused_at_ < rescan_delay_ms) return {};
             paused_ = false;
             tried_ = 0;
         }
@@ -49,14 +51,22 @@ public:
         return current_;
     }
 
+    // An IP address is enough to retry this station on loss. Only an HTTPS
+    // probe can report Healthy. Keep the attempt open for the probe.
+    void addressed(Attempt attempt)
+    {
+        if (!current_ || current_->id != attempt.id || current_->slot != attempt.slot) return;
+        tried_ = 1u << current_->slot;
+        previous_ = current_->slot;
+        retries_ = 2;
+    }
+
     void report(Attempt attempt, Outcome result)
     {
         if (!current_ || current_->id != attempt.id || current_->slot != attempt.slot) return;
         last_ = result;
         if (result == Outcome::Healthy) {
-            tried_ = 1u << current_->slot;
-            previous_ = current_->slot;
-            retries_ = 2;
+            addressed(attempt);
             return;
         }
         if (result != Outcome::LinkLost) retries_ = 0;

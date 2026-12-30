@@ -56,6 +56,8 @@ private:
     wifi::Selection selection_{};
     uint32_t last_input_ = 0;
     bool retry_ = false;
+    bool auto_active_ = false, auto_stopping_ = false;
+    uint32_t auto_finished_ = 0;
     char password_[65]{};
     lv_obj_t *length_label_ = nullptr;
     wifi::Job job_ = wifi::Job::Scan;

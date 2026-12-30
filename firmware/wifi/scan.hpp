@@ -3,9 +3,9 @@
 #include "profiles.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext };
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
-                    Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth };
+                    Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting };
 
 struct Preferences {
     unsigned priority = 1;
@@ -44,6 +44,7 @@ struct ScanResults {
     bool shutdown_failed = false;
     bool storage = false;
     Status status = Status::None;
+    Slot attempted = temporary;
 
     void add(const unsigned char *ssid, const char *security, int rssi, unsigned channel,
              std::optional<Security> mode = {})

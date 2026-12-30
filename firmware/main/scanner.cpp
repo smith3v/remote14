@@ -1,4 +1,6 @@
 #include "scan.hpp"
+#include "auto_join.hpp"
+#include "esp_timer.h"
 #include "station.hpp"
 #include "nvs_store.hpp"
 #include "esp_efuse.h"
@@ -48,7 +50,11 @@ std::optional<Security> supported(wifi_auth_mode_t mode)
     }
 }
 
-esp_err_t scan()
+NvsStore store;
+Profiles profiles(store);
+AutoJoin auto_join;
+
+esp_err_t scan(bool automatic = false)
 {
     wifi_scan_config_t config{};
     config.scan_type = WIFI_SCAN_TYPE_PASSIVE;
@@ -59,18 +65,18 @@ esp_err_t scan()
     auto err = esp_wifi_scan_start(&config, true);
     uint16_t count = 0;
     if (err == ESP_OK) err = esp_wifi_scan_get_ap_num(&count);
-    for (unsigned i = 0; err == ESP_OK && i < count && results.count < results.rows.size(); ++i) {
+    for (unsigned i = 0; err == ESP_OK && i < count && (automatic || results.count < results.rows.size()); ++i) {
         wifi_ap_record_t ap{};
         err = esp_wifi_scan_get_ap_record(&ap);
-        if (err == ESP_OK)
-            results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, supported(ap.authmode));
+        if (err != ESP_OK) break;
+        const auto mode = supported(ap.authmode);
+        if (!automatic) results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, mode);
+        else if (mode && ap.ssid[0])
+            auto_join.observe(profiles, {reinterpret_cast<const char *>(ap.ssid), *mode, ap.rssi});
     }
     esp_wifi_clear_ap_list();
     return err;
 }
-
-NvsStore store;
-Profiles profiles(store);
 
 bool open_profiles()
 {
@@ -159,7 +165,7 @@ bool radio()
     return running;
 }
 
-Status join(const Profile &p, std::string_view password)
+Status join(const Profile &p, std::string_view password, unsigned timeout_ms = 16000)
 {
     if (!valid_credentials(p, password)) return Status::Failed;
     stop();
@@ -178,7 +184,7 @@ Status join(const Profile &p, std::string_view password)
     xEventGroupClearBits(events, station::wake);
     disconnect_reason = 0;
     if (err != ESP_OK || esp_wifi_connect() != ESP_OK) return Status::Failed;
-    auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
+    auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(timeout_ms));
     if (bits & station::disconnected) {
         switch (disconnect_reason.load()) {
         case WIFI_REASON_NO_AP_FOUND: return Status::Missing;
@@ -196,6 +202,33 @@ Status join(const Profile &p, std::string_view password)
     return Status::Connected;
 }
 
+Status auto_step(bool start)
+{
+    if (!results.storage) return Status::Storage;
+    if (start) auto_join.reset();
+    if (start || auto_join.linked()) {
+        if (!start && connected()) {
+            results.attempted = *auto_join.linked();
+            return Status::Connected;
+        }
+        if (!start) auto_join.failed();
+        stop();
+        auto_join.begin_scan();
+        if (results.shutdown_failed || !radio() || scan(true) != ESP_OK) return Status::Waiting;
+    }
+    const auto slot = auto_join.next(profiles, uint32_t(esp_timer_get_time() / 1000));
+    if (!slot) return Status::Waiting;
+    results.attempted = *slot;
+    const auto *p = profiles.get(*slot);
+    std::string key;
+    if (!p || !p->automatic || !store.read_key(*slot, key)) return Status::Storage;
+    const auto status = join(*p, key, 8000);
+    mbedtls_platform_zeroize(key.data(), key.size());
+    if (status == Status::Connected) auto_join.addressed();
+    else auto_join.failed(status == Status::Auth);
+    return status;
+}
+
 struct Request {
     Job job;
     Selection selection;
@@ -208,6 +241,9 @@ Status execute()
     static const bool available = setup();
     if (!available) return Status::Failed;
     const auto job = request.job;
+    results.attempted = temporary;
+    if (job == Job::AutoStart || job == Job::AutoNext) return auto_step(job == Job::AutoStart);
+    auto_join.reset();
     const auto &selection = request.selection;
     const auto &prefs = selection.preferences;
     if (job == Job::Scan) {

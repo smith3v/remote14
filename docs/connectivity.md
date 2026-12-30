@@ -39,6 +39,14 @@ A typical order is home, a known venue, the operator's phone, then a borrowed
 hotspot. Join an open network only after explicit selection or prior approval
 for automatic use. Never downgrade a protected profile to an open one.
 
+## Start automatic selection
+
+Start **Auto** from **Settings → Saved** while disconnected. Only saved
+profiles with Auto-connect enabled participate. **Back** leaves the session
+running during Offline scoring. **Off** stops the session after any pending
+attempt and disconnects the station. A reboot always starts with the radio
+off. Manual joins and **Use once** do not start an automatic session.
+
 ## Decide whether a network works
 
 - Try eligible visible profiles by priority. Probe configured hidden networks
