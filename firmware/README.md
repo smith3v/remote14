@@ -5,24 +5,36 @@ No network, phone, battery, SD card or pairing is required. Radios start
 off. Microphones and BLE stay off. See the [board assumptions](../hardware/README.md)
 before flashing.
 
-## Scan on the handheld
+## Wi-Fi on the handheld
 
 Tap **Settings** to start a passive 2.4 GHz scan. The list shows up to 16
 visible access points, four per page, with security, channel and signal in
 dBm. **More** cycles through pages. Duplicate names can represent different
 access points. Non-printable and non-ASCII bytes appear as question marks.
-The scanner never joins a network or saves credentials.
 
-**Rescan** starts a fresh scan. **Back** or KEY returns to the menu immediately.
-An in-progress scan finishes in the background and stops the Wi-Fi driver.
-The system event loop and TCP/IP stack remain initialized after first use.
-If shutdown fails, restart the device before another scan.
+Select a WPA2 or WPA3 personal network. Enter 8–63 printable ASCII characters
+on the handheld. Shift toggles case, #+= opens symbols, and More on the symbol
+keyboard toggles the remaining symbols. Only the length is shown. Open networks
+require explicit confirmation. Enterprise and other unsupported modes are
+display-only. The driver receives the original SSID bytes.
 
-For a USB check, compare the initial menu, three scans and the idle menu in
-the [serial monitor](USB.md). Record the scan row count, driver shutdown,
-worker stack minimum and the memory samples after returning to the menu.
-Keep nearby network names private. Try returning to Offline during a scan
-and confirm that late results do not interrupt scoring.
+- **Use once** keeps the key in RAM. It does not update a saved profile.
+- **Remember** saves or replaces a profile only after association and IPv4
+  assignment. A failed join leaves any previous profile intact. A successful
+  join does not establish internet or server reachability.
+- **Saved** lists up to 16 profiles, including absent networks. Select one to
+  **Connect** or **Forget** with confirmation. **Off** disconnects Wi-Fi.
+  On startup the radio stays off until Settings is opened. Reconnect manually
+  after a restart. Automatic failover is a separate milestone.
+- **Back** and KEY allow returning to Offline while a request finishes. A
+  successful connection stays up. Switching networks drops the previous link.
+
+With no protected device key, **Remember** is unavailable. See the storage
+requirements below. For a USB check, use a test hotspot. Confirm that Remember
+survives a restart, Saved → Connect works without retyping the key, Forget
+survives a second restart and Use once leaves no new profile. Compare the
+[USB memory samples](USB.md) during scans, joins and Offline scoring. Do not
+share passwords, network names or raw serial output.
 
 ## Apple Silicon
 
@@ -280,11 +292,21 @@ a replacement image while preserving the previous one. The final 1,984 KiB
 hold 4 KiB of NVS keys, 60 KiB of settings and a 1,920 KiB raw journal.
 The build checks the generated table and actual image length against both slots.
 
-On the physical board these are reservations only. Before storing credentials, protect the key
-partition with flash encryption and initialize settings with
-[encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html).
-The encrypted flags on keys and journal require flash encryption to take effect.
-This build provisions no keys and burns no eFuses. Journal durability and
+The handheld uses the ESP-IDF 5.4.2 HMAC provider and
+[encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html)
+on `settings` (namespace `wifi`, record version 1). Reserve eFuse
+`BLOCK_KEY4` for one device-specific random 256-bit `HMAC_UP` key, with read
+and write protection. Provisioning is an irreversible, separate owner decision.
+The firmware only reads the provider configuration. It never burns eFuses,
+stores a raw key in `nvs_keys`, erases settings on error or falls back to
+plaintext storage.
+
+Keep the same HMAC block, provider, partition layout and record format across
+updates. No key file is required. Flash erase loses profiles, not the eFuse.
+Copying flash to a different device does not transfer the key. Any firmware
+running on this development board can request HMAC operations with that slot.
+Treat firmware as trusted. Secure Boot and flash encryption are not enabled.
+The journal encryption flag alone provides no protection. Journal durability and
 automatic OTA rollback still require implementation. Before changing offsets
 or formats, verify both images can read settings and replay pending events
 across upgrade and rollback.

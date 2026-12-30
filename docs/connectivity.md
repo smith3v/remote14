@@ -34,6 +34,11 @@ NVS. **Use once** keeps credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
 
+On ESP32-C6 the settings partition uses HMAC-backed NVS with a protected
+device key in eFuse KEY4. Provision it separately. Keep Offline and temporary
+joins available without provisioning. See the [firmware guide](../firmware/README.md)
+for compatibility and the development board trust boundary.
+
 A typical order is home, a known venue, the operator's phone, then a borrowed
 hotspot. Join an open network only after explicit selection or prior approval
 for automatic use. Never downgrade a protected profile to an open one.
