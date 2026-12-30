@@ -14,11 +14,13 @@ Settings. Saving profiles requires a provisioned device key. Online scoring is s
   Telegram, then claim it on the remote. Telegram shows the confirmed score
   and lets the owner take control back.
 
-**Settings** manages Wi-Fi. Server configuration and pairing are planned.
+Configure Wi-Fi directly in **Settings** on the touchscreen. Server configuration
+and pairing are planned.
 
 A future extension could connect either mode to a [Score14](https://github.com/smith3v/score14)
-board. Its buttons and the touchscreen feed the same scoring logic. A phone
-can provide a hotspot but never has to relay an update.
+board. Start and confirm BLE pairing on the Remote14 screen. Board buttons
+and the touchscreen would feed the same scoring logic. A phone can provide
+a hotspot but is optional.
 
 ```mermaid
 flowchart TD
@@ -27,7 +29,6 @@ flowchart TD
     R["Remote14"] <-->|"HTTPS over Wi-Fi"| D
     B["Score14"] -->|"BLE button events"| R
     R -->|"BLE score snapshots"| B
-    P["Phone or laptop"] -.->|"Device setup page"| R
 ```
 
 ## Project guide

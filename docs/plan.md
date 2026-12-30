@@ -85,27 +85,27 @@ v0.2, provisioning, pairing, staged match control or recovery development.
 
 Start profile and failover policy tests on the Mac with fake scan results,
 clock, storage and API responses once their dependencies are ready. Verify
-actual Wi-Fi, encrypted storage and phone setup on USB after #5. Keep the
+actual Wi-Fi, encrypted storage and touchscreen setup on USB after #5. Keep the
 initial Offline image independent of network initialization.
 
 1. [#9](https://github.com/smith3v/remote14/issues/9) Manage prioritized saved profiles and RAM-only **Use once**
    credentials. Support known open networks by explicit approval. Use the
    ESP32-C6 HMAC provider with a separately provisioned KEY4 for encrypted
    profile storage. Never provision eFuses on boot.
-2. [#10](https://github.com/smith3v/remote14/issues/10) Offer a temporary protected setup network, QR code and
-   local web page at `http://192.168.14.14`. Accept a manually entered
-   hotspot that is still off.
+2. [#10](https://github.com/smith3v/remote14/issues/10) Configure Wi-Fi entirely on the touchscreen. Support
+   scanned and manually entered networks, including hidden SSIDs and a
+   hotspot that is still starting. Show progress, retry and errors on screen.
 3. [#11](https://github.com/smith3v/remote14/issues/11) Check the configured service over HTTPS. Skip captive
    portals, bound retries and keep a healthy link during play.
 
-**Done when** the same phone can configure the device and then provide
-a hotspot. Rehearse venue login failure and fallback without blocking input.
+**Done when** a scorekeeper can configure Wi-Fi on the handheld alone.
+Test a phone hotspot, venue login failure and fallback without blocking input.
 Reboot and verify temporary credentials are gone. Use a test endpoint
 until the server contract is available.
 
 ### v0.4 · Device pairing
 
-[#12](https://github.com/smith3v/remote14/issues/12) Configure the server URL and device name without rebuilding.
+[#12](https://github.com/smith3v/remote14/issues/12) Enter the server URL and device name on the touchscreen.
 Pair through the admin's Telegram bot using [Dash14 #68](https://github.com/smith3v/dash14/issues/68).
 
 **Done when** approval, expiry, revocation and re-pairing work. A network
@@ -172,6 +172,7 @@ using the guide, without a development environment or external scoreboard.
 ## Deferred decisions
 
 Keep Score14 integration in the [design discussion](https://github.com/smith3v/score14/pull/4).
-The BLE protocol, milestone numbers and delivery dates remain open. No v1
-task requires a board, phone relay or iOS app. Voice assistants and other
+Start and confirm BLE pairing on the Remote14 touchscreen when Score14
+integration begins. The BLE protocol and delivery dates remain open.
+No v1 task requires a board, phone relay or iOS app. Voice assistants and other
 applications belong in separate firmware. Revisit this plan if scope changes.
