@@ -5,7 +5,7 @@ from pathlib import Path
 import struct
 import sys
 
-build = Path(sys.argv[1]) if len(sys.argv) > 1 else Path("build/c6")
+build = Path("build/c6")
 config = json.loads((build / "config/sdkconfig.json").read_text())
 if (config["IDF_TARGET"] != "esp32c6" or config.get("SPIRAM")
         or config["ESPTOOLPY_FLASHSIZE"] != "16MB"):

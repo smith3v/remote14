@@ -7,7 +7,7 @@ import sys
 import time
 
 
-def wait_for_result(process, uart, timeout=20, automated=False):
+def wait_for_result(process, uart, timeout=20):
     deadline = time.monotonic() + timeout
     while time.monotonic() < deadline:
         lines = uart.read_bytes().splitlines()
@@ -16,11 +16,7 @@ def wait_for_result(process, uart, timeout=20, automated=False):
         if (b"REMOTE14_QEMU_FAIL" in lines or lines.count(b"REMOTE14_QEMU_START") > 1
                 or sum(line.startswith(b"ESP-ROM:esp32c6") for line in lines) > 1):
             raise SystemExit("Failed C6 scenario or unexpected reboot")
-        if any(line.startswith(b"R14ST FAIL") for line in lines):
-            raise SystemExit("Failed accelerated self-test")
-        if automated and b"R14ST DONE" in lines:
-            return
-        if not automated and b"REMOTE14_QEMU_PASS" in lines:
+        if b"REMOTE14_QEMU_PASS" in lines:
             if lines.count(b"REMOTE14_QEMU_START") != 1:
                 raise SystemExit("Missing C6 startup marker")
             return
@@ -28,16 +24,16 @@ def wait_for_result(process, uart, timeout=20, automated=False):
     raise SystemExit(f"No C6 pass marker within {timeout} seconds")
 
 
-def run(tools, out, mode="smoke"):
+def run(tools, out):
     uart = out / "uart.log"
     uart.write_bytes(b"")
     cmd = [tools / "qemu/bin/qemu-system-riscv32", "-M", "esp32c6",
            "-nographic", "-no-reboot", "-monitor", "none", "-serial", "file:uart.log",
-           "-drive", f"file={mode}.bin,if=mtd,format=raw,snapshot=on"]
+           "-drive", "file=smoke.bin,if=mtd,format=raw,snapshot=on"]
     env = dict(os.environ, DYLD_LIBRARY_PATH=str(tools / "lib"))
     with subprocess.Popen(cmd, cwd=out, env=env, stdin=subprocess.DEVNULL) as process:
         try:
-            wait_for_result(process, uart, 90 if mode == "selftest" else 20, mode == "selftest")
+            wait_for_result(process, uart)
         finally:
             process.terminate()
             try:
@@ -48,4 +44,4 @@ def run(tools, out, mode="smoke"):
 
 
 if __name__ == "__main__":
-    run(Path(sys.argv[1]), Path(sys.argv[2]), *sys.argv[3:])
+    run(Path(sys.argv[1]), Path(sys.argv[2]))

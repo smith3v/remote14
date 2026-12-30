@@ -291,7 +291,8 @@ while paused. Input and redraws stay active. Close the window to quit.
 The SDL adapter sends pointer coordinates and logical buttons to the
 shared view. It copies partial RGB565 updates from one 480 × 32 strip
 to a host texture. The hidden SDL test uses the dummy video driver
-and checks partial redraws. Host memory use cannot validate the C6 budget.
+and checks totals and partial redraws for 100 alternating taps.
+Host memory use cannot validate the C6 budget.
 
 CMake downloads the checksum-pinned LVGL font converter into the build
 directory. It rasterizes just digits 0–9 from the LVGL submodule’s
@@ -306,10 +307,6 @@ with `-DREMOTE14_SIM=OFF` for the standalone native tests.
 
 ## USB memory measurements
 
-The [optional hardware self-test](selftest/README.md) automates the Offline
-workload below and collects three USB starts. Its separate image has extra
-instrumentation. Check physical controls and final margins on the normal build.
-
 Run `make build` to reproduce the CI size report. The linker accounts for
 code in RAM, initialized data and BSS together in DIRAM. Its usable region
 can be smaller than 512 KiB due to cache and system reservations. The
@@ -320,24 +317,20 @@ DMA memory). This is a necessary lower bound. FreeRTOS tasks, allocator
 metadata, driver queues and DMA descriptors also need space. LVGL uses
 the system heap instead of reserving a separate static pool.
 
-For [#5](https://github.com/smith3v/remote14/issues/5), use the USB-only
-instructions above. Capture the startup and display samples, then repeat
-the following on the target board.
+The [USB measurements for #5](https://github.com/smith3v/remote14/issues/5#issuecomment-8213972126)
+cover 14 completed cycles across three starts on diagnostic build
+`719e10bcb723`. The last cycle stopped on `touch-report`. The operator
+reported no contact and the cause remains unknown. Idle internal free
+memory held at 385,040 bytes and the largest block at 352,256 bytes
+after every completed cycle.
 
-1. Record revision, commit, USB source, brightness and radio state. Save
-   the idle sample after startup. Run 100 alternating taps with Undo,
-   cancel then confirm reset, leave and reenter Offline. Record samples
-   during activity and after 30 seconds idle.
-2. Repeat five times per boot and across three cold boots. All values
-   are bytes. DMA is a subset of internal memory. The strips and task
-   stacks already reduce free memory. Never subtract them again.
-   Minimum heap sums per-region low points. Main stack minimum unused
-   is the lifetime high-water reading for the UI task.
-3. Investigate declining idle free bytes, shrinking largest blocks at
-   stable free bytes, allocation failures or stack exhaustion before
-   proceeding. Compare worst minima and largest blocks with the next
-   required allocations and measured variability before setting margins.
-   No device thresholds are established yet. Keep only sanitized readings.
+Use `make monitor PORT=...` to capture normal firmware memory logs.
+Compare startup, display, active and idle samples in bytes. DMA is a
+subset of internal memory. The strips and task stacks already reduce
+free memory. Minimum heap sums per-region low points. Main stack
+minimum unused is the lifetime high-water reading for the UI task.
+Investigate declining idle free bytes, shrinking largest blocks,
+allocation failures or stack exhaustion. Keep only sanitized readings.
 
 Repeat with setup (#10), TLS reconnects (#11) and OTA (#18), adding
 stack samples for new workers and recording network conditions.

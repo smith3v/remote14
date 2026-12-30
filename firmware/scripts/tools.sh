@@ -85,7 +85,6 @@ esac
 
 case "$action" in
     test)
-        "$host/bin/python" -B selftest/test_collect.py
         cmake -S host -B build/host -DREMOTE14_SIM=OFF
         cmake --build build/host --parallel
         ctest --test-dir build/host --output-on-failure --no-tests=error
@@ -100,19 +99,12 @@ case "$action" in
         ctest --test-dir build/sim -R '^simulator$' --output-on-failure --no-tests=error
         ;;
     setup-qemu) bash qemu/setup.sh "$qemu" ;;
-    build-selftest|flash-selftest|test-device|test-selftest-qemu|build|probe|backup|flash|monitor|flash-bundle|test-qemu|sim-qemu)
+    build|probe|backup|flash|monitor|flash-bundle|test-qemu|sim-qemu)
         [[ -f "$idf/export.sh" ]] || fail "Run make setup-device first"
         source "$idf/export.sh"
         export PATH="$(dirname "$node"):$PATH"
         case "$action" in
             build) bash build-c6.sh ;;
-            build-selftest) bash build-c6.sh selftest ;;
-            flash-selftest)
-                bash build-c6.sh selftest
-                (cd build/selftest-c6 && python -I -m esptool --chip esp32c6 --port "$PORT" write_flash @flash_args)
-                ;;
-            test-device) python -I selftest/collect.py "$PORT" ;;
-            test-selftest-qemu) bash qemu/test.sh "$qemu" selftest ;;
             test-qemu) bash qemu/test.sh "$qemu" ;;
             sim-qemu) bash qemu/test.sh "$qemu" interactive ;;
             probe) esptool.py --port "$PORT" flash_id ;;

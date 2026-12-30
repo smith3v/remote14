@@ -59,22 +59,13 @@ serial monitoring and recovery. Keep binaries out of Git. Include the memory rep
 
 ### v0.2 · First session with the board, over USB-C
 
-[#5](https://github.com/smith3v/remote14/issues/5) Leave the battery disconnected. Verify the board revision and
-USB data cable. Flash the exact v0.1 candidate, capture boot output and
-confirm access to recovery mode. Replay the Mac scenarios. Check display
-orientation, all touch corners, KEY debounce, power button behavior,
-wake, lock, accidental taps and readable USB-only status. Power cycle
-and verify a fresh Offline counter starts at 0–0 without provisioning.
+[#5](https://github.com/smith3v/remote14/issues/5) closed with manual
+Offline scoring over USB-C and a [partial memory run](https://github.com/smith3v/remote14/issues/5#issuecomment-8213972126).
+The owner accepted the remaining verification gaps. The diagnostic source
+is archived at [719e10b](https://github.com/smith3v/remote14/tree/719e10bcb723/firmware/selftest).
 
-Use the [#44 self-test](../firmware/selftest/README.md) for a repeatable
-workload. Keep operator observations and production-image checks separate.
-Record the #24 memory baseline after boot and repeated Offline scenarios.
-Repeat these measurements during setup, HTTPS reconnects and OTA as those
-features land. Keep these later workloads out of the USB milestone.
-
-**Done when** the Offline flow works on the physical board over USB and
-the tested commit, hardware revision, power source and results are recorded.
-Fix and retest any board-specific failures. Proceed to Wi-Fi immediately.
+Repeat memory measurements during setup, HTTPS reconnects and OTA as
+those features land.
 
 ### Independent battery check · When the cell arrives
 

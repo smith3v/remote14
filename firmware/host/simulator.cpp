@@ -1,4 +1,3 @@
-#include "../selftest/scenario.hpp"
 #include "view.hpp"
 #include <initializer_list>
 #include <SDL.h>
@@ -164,27 +163,10 @@ void check_score_layout()
     }
 }
 
-struct ScenarioDriver {
-    void hold() { render(); }
-    void release(int x, int y, bool score)
-    {
-        flushed = 0;
-        view.release(x, y);
-        render();
-        if (score) require(flushed > 0, "Missing self-test redraw");
-    }
-    void sample(const char *) {}
-    void idle() {}
-    bool ok() const { return true; }
-};
-
 void smoke()
 {
     render();
     require(flushed >= 480 * 480, "Initial frame");
-    ScenarioDriver driver;
-    for (unsigned i = 1; i <= 5; ++i)
-        require(selftest::cycle(view, driver, i) == 0, "Device self-test scenario");
     auto tap = [](int x, int y) {
         pointer(SDL_MOUSEBUTTONDOWN, x, y);
         pointer(SDL_MOUSEBUTTONUP, x, y);
@@ -295,11 +277,17 @@ void smoke()
     tap(100, 320);
     tap(350, 320);
     check(0, 0);
-    for (int i = 0; i < 50; ++i) {
-        tap(100, 160);
-        key(SDLK_a);
+    for (unsigned i = 0; i < 100; ++i) {
+        const int x = i % 2 ? 350 : 100;
+        pointer(SDL_MOUSEBUTTONDOWN, x, 160);
+        check((i + 1) / 2, i / 2);
+        render();
+        flushed = 0;
+        pointer(SDL_MOUSEBUTTONUP, x, 160);
+        check((i + 2) / 2, (i + 1) / 2);
+        render();
+        require(flushed && flushed < 480 * 480, "Partial redraw after scoring");
     }
-    check(50, 50);
     for (int i = 50; i < 99; ++i) tap(100, 160);
     render();
     check(99, 50);
