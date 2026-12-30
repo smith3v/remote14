@@ -24,6 +24,11 @@ struct TapEvent {
 class View {
 public:
     void start();
+#ifdef REMOTE14_WIFI_DEMO
+    void bind_settings(Rect bounds, lv_obj_t *object) {
+        bind(bounds, object, {}, "Wi-Fi", true);
+    }
+#endif
     void power(Power source, unsigned percent = 0);
     void network(bool available);
     TapEvent press(int x, int y);

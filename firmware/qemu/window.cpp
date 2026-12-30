@@ -199,11 +199,12 @@ struct Benchmark {
 // Cold boots share the same flash. Compare rendered status labels against
 // Gym (Saved) and Guest (Join) on the same frame, independent of the font.
 struct NvsScenario {
+    uint32_t confirmation = 0;
     unsigned step = 0;
 
     bool next(Controls &controls, const Display &d)
     {
-        constexpr SDL_Point save[] = {{100,400}, {100,195}, {200,340}, {320,430},
+        constexpr SDL_Point save[] = {{100,400}, {100,195}, {200,340}, {184,430}, {320,430},
                                       {100,345}, {350,250}};
         constexpr SDL_Point once[] = {{100,400}, {100,195}, {110,250}, {100,195}, {320,430}};
         constexpr SDL_Point forget[] = {{100,400}, {100,345}, {320,430},
@@ -230,8 +231,15 @@ struct NvsScenario {
             if (d.boot == 3) check(label[3] == label[2], "Forget failed");
             return true;
         }
+        if (d.boot == 1 && step == 4)
+            check(d.fingerprint == confirmation, "Leaving Forget must cancel the tap");
         auto point = script.points[step++];
         controls.pointer(wire::Press, point.x, point.y);
+        if (d.boot == 1 && step == 4) {
+            confirmation = d.fingerprint;
+            controls.pointer(wire::Move, 176, point.y);
+            controls.pointer(wire::Move, point.x, point.y);
+        }
         controls.pointer(wire::Release, point.x, point.y);
         return false;
     }

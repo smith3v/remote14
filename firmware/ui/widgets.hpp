@@ -8,5 +8,4 @@ lv_obj_t *tile(Rect r, unsigned color);
 lv_obj_t *label(lv_obj_t *parent, const char *text, unsigned color,
                 const lv_font_t *font, lv_align_t align = LV_ALIGN_CENTER,
                 int x = 0, int y = 0);
-void control(Rect rect, const char *text, unsigned color = slate);
 }

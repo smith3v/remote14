@@ -34,10 +34,6 @@ lv_obj_t *label(lv_obj_t *parent, const char *text, unsigned color,
     lv_obj_align(obj, align, x, y);
     return obj;
 }
-void control(Rect rect, const char *text, unsigned color)
-{
-    label(tile(rect, color), text, color == slate ? white : night, &lv_font_montserrat_24);
-}
 } // namespace widgets
 using namespace widgets;
 
@@ -120,11 +116,7 @@ void View::draw()
     power(power_, percent_);
     network(network_);
 #ifdef REMOTE14_WIFI_DEMO
-    if (demo::active()) {
-        // The demo checks both endpoints against its own controls.
-        bind({0, 0, 480, 480}, root, {}, "Wi-Fi", true);
-        return demo::draw();
-    }
+    if (demo::active()) return demo::draw(*this);
     constexpr bool has_settings = true;
 #else
     constexpr bool has_settings = false;

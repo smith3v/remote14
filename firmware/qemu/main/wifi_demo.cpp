@@ -97,8 +97,16 @@ const char *security(Security s)
 bool active() { return page != Page::Closed; }
 bool connected() { return link.has_value(); }
 
-void draw()
+void draw(View &view)
 {
+    auto button = [&view](Rect bounds, unsigned color) {
+        auto *object = tile(bounds, color);
+        view.bind_settings(bounds, object);
+        return object;
+    };
+    auto control = [&](Rect bounds, const char *caption, unsigned color = slate) {
+        label(button(bounds, color), caption, color == slate ? white : night, &lv_font_montserrat_24);
+    };
     auto *root = lv_screen_active();
     auto text = [root](const char *msg, int y, unsigned color = white) {
         return label(root, msg, color, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, y);
@@ -114,7 +122,7 @@ void draw()
             const auto &s = networks[i];
             auto slot = find(i);
             bool joined = slot && slot == link;
-            auto *card = tile(row(i), slate);
+            auto *card = button(row(i), slate);
             label(card, s.ssid.data(), joined ? mint : white, &lv_font_montserrat_24,
                   LV_ALIGN_LEFT_MID, 18, -10);
             auto *info = label(card, "", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 18, 17);
@@ -154,7 +162,7 @@ void draw()
         const auto &p = *profiles.get(*slot);
         text("Tap priority to cycle from 1 to 5. Higher wins.", 180, muted);
         control(left, p.automatic ? "Auto: on" : "Auto: off");
-        auto *priority = label(tile(right, slate), "", white, &lv_font_montserrat_24);
+        auto *priority = label(button(right, slate), "", white, &lv_font_montserrat_24);
         lv_label_set_text_fmt(priority, "Priority: %u", p.priority);
     }
     control(remove_button, "Forget", amber);
