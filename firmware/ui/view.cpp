@@ -1,23 +1,13 @@
-#include "view.hpp"
+#include "widgets.hpp"
+#ifdef REMOTE14_WIFI_DEMO
+#include "wifi_demo.hpp"
+#endif
 #include <cstdlib>
 
 extern "C" { LV_FONT_DECLARE(remote14_score) }
 
 namespace remote14 {
-namespace {
-constexpr unsigned night = 0x101923, mint = 0x64ecc3, white = 0xf3f7fa;
-constexpr unsigned slate = 0x21303f, muted = 0x9cadbd;
-constexpr int tap_tolerance = 24;
-constexpr Rect offline{24, 132, 432, 112};
-constexpr Rect unavailable[] = {{24, 260, 432, 82}, {24, 358, 432, 82}};
-
-bool at_limit(const Snapshot &s, Input input)
-{
-    const auto score = input.team == Team::Home ? s.home : s.away;
-    return (input.action == Action::Add && score == max_score) ||
-           (input.action == Action::Subtract && score == 0);
-}
-
+namespace widgets {
 lv_obj_t *tile(Rect r, unsigned color)
 {
     auto *obj = lv_obj_create(lv_screen_active());
@@ -34,8 +24,8 @@ lv_obj_t *tile(Rect r, unsigned color)
 }
 
 lv_obj_t *label(lv_obj_t *parent, const char *text, unsigned color,
-                const lv_font_t *font, lv_align_t align = LV_ALIGN_CENTER,
-                int x = 0, int y = 0)
+                const lv_font_t *font, lv_align_t align,
+                int x, int y)
 {
     auto *obj = lv_label_create(parent);
     lv_label_set_text(obj, text);
@@ -44,21 +34,32 @@ lv_obj_t *label(lv_obj_t *parent, const char *text, unsigned color,
     lv_obj_align(obj, align, x, y);
     return obj;
 }
-} // namespace
+} // namespace widgets
+using namespace widgets;
 
 namespace {
+constexpr int tap_tolerance = 24;
+constexpr Rect offline{24, 132, 432, 112};
+constexpr Rect unavailable[] = {{24, 260, 432, 82}, {24, 358, 432, 82}};
+
+bool at_limit(const Snapshot &s, Input input)
+{
+    const auto score = input.team == Team::Home ? s.home : s.away;
+    return (input.action == Action::Add && score == max_score) ||
+           (input.action == Action::Subtract && score == 0);
+}
+
+
 constexpr Rect home{16, 76, 218, 198}, away{246, 76, 218, 198};
 constexpr Rect minus_home{16, 286, 218, 76}, minus_away{246, 286, 218, 76};
 constexpr Rect leave{16, 388, 138, 72}, lock{171, 388, 138, 72}, reset{326, 388, 138, 72};
 constexpr Rect back{20, 292, 214, 88}, confirm{246, 292, 214, 88};
-constexpr unsigned amber = 0xffc478;
-
 } // namespace
 
-void View::bind(Rect bounds, lv_obj_t *object, Input input, const char *name)
+void View::bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings)
 {
     if (target_count_ >= targets_.size()) std::abort();
-    targets_[target_count_++] = {bounds, object, input, name};
+    targets_[target_count_++] = {bounds, object, input, name, settings};
 }
 
 void View::control(Rect rect, const char *text, Action action, unsigned color)
@@ -104,12 +105,22 @@ void View::draw()
     target_count_ = 0;
     lv_obj_clean(root);
     lv_obj_set_style_bg_color(root, lv_color_hex(night), 0);
-    label(root, s.page == Page::Menu ? "REMOTE 14" : "OFFLINE", mint,
+    const char *title = s.page == Page::Menu ? "REMOTE 14" : "OFFLINE";
+#ifdef REMOTE14_WIFI_DEMO
+    if (demo::active()) title = "Wi-Fi demo";
+#endif
+    label(root, title, mint,
           &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 20, 20);
     wifi_ = label(root, "", muted, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, 26);
     status_ = label(root, "", white, LV_FONT_DEFAULT, LV_ALIGN_TOP_RIGHT, -20, 26);
     power(power_, percent_);
     network(network_);
+#ifdef REMOTE14_WIFI_DEMO
+    if (demo::active()) return demo::draw(*this);
+    constexpr bool has_settings = true;
+#else
+    constexpr bool has_settings = false;
+#endif
     if (s.page == Page::Menu) {
         label(root, "Choose a mode", white, &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 24, 78);
         auto *card = tile(offline, mint);
@@ -119,6 +130,12 @@ void View::draw()
         label(card, LV_SYMBOL_RIGHT, night, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -26);
         for (int i = 0; i < 2; ++i) {
             auto *row = tile(unavailable[i], slate);
+            if (i && has_settings) {
+                bind(unavailable[i], row, {}, "Settings", true);
+                label(row, "Settings", white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24);
+                label(row, "Wi-Fi  " LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
+                continue;
+            }
             label(row, i ? "Settings" : "Online", muted, &lv_font_montserrat_24,
                   LV_ALIGN_LEFT_MID, 24, i ? 0 : -12);
             if (!i) label(row, "Connected match", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
@@ -163,6 +180,10 @@ void View::power(Power source, unsigned percent)
 void View::network(bool available)
 {
     network_ = available;
+#ifdef REMOTE14_WIFI_DEMO
+    if (demo::active()) return lv_label_set_text(wifi_, available ? "Connected" : "Disconnected");
+    if (available) return lv_label_set_text(wifi_, "Wi-Fi demo on");
+#endif
     lv_label_set_text(wifi_, available ? "Wi-Fi available" : "Wi-Fi off");
 }
 
@@ -229,6 +250,16 @@ TapEvent View::release(int x, int y)
 {
     auto event = move(x, y);
     if (!pressed_) return event;
+#ifdef REMOTE14_WIFI_DEMO
+    if (pressed_->settings) {
+        const auto *name = cancel().target;
+        demo::tap(x_, y_, x, y);
+        if (demo::busy()) return {"accepted", name};
+        network_ = demo::connected();
+        draw();
+        return {"accepted", name};
+    }
+#endif
     const auto input = pressed_->input;
     const auto *name = cancel().target;
     return {dispatch(input) ? "accepted" : "rejected", name};
@@ -237,6 +268,9 @@ TapEvent View::release(int x, int y)
 void View::button(Button button)
 {
     cancel();
+#ifdef REMOTE14_WIFI_DEMO
+    if (demo::active()) return;
+#endif
     switch (button) {
     case Button::Key: dispatch({snapshot().page == Page::Menu ? Action::Start : Action::Undo}); break;
     case Button::Power: dispatch({Action::ToggleLock}); break;

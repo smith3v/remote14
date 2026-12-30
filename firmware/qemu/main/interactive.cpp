@@ -1,4 +1,5 @@
 #include "board.hpp"
+#include "wifi_demo.hpp"
 #include "../wire.hpp"
 #include "hal/uart_ll.h"
 #include "freertos/FreeRTOS.h"
@@ -41,6 +42,13 @@ void read_power(View &view) { view.power(Power::Usb); }
 
 void read_controls(View &view, uint32_t)
 {
+    if (demo::busy()) {
+        if (!demo::complete()) return;
+        view.network(demo::connected());
+        view.start();
+        lv_refr_now(nullptr);
+        send(wire::ack, 0); // Settings is accessible only at the main menu.
+    }
     wire::Input input;
     for (unsigned i = 0; i < wire::maxPending && uart_ll_get_rxfifo_len(port) >= sizeof(input); ++i) {
         uart_ll_read_rxfifo(port, reinterpret_cast<uint8_t *>(&input), sizeof(input));
@@ -52,6 +60,7 @@ void read_controls(View &view, uint32_t)
         case wire::Key: view.button(Button::Key); break;
         case wire::Power: view.button(Button::Power); break;
         }
+        if (demo::busy()) return;
         lv_refr_now(nullptr);
         auto state = view.snapshot();
         send(wire::ack, state.home * 100 + state.away);

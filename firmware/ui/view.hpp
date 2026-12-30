@@ -24,6 +24,11 @@ struct TapEvent {
 class View {
 public:
     void start();
+#ifdef REMOTE14_WIFI_DEMO
+    void bind_settings(Rect bounds, lv_obj_t *object) {
+        bind(bounds, object, {}, "Wi-Fi", true);
+    }
+#endif
     void power(Power source, unsigned percent = 0);
     void network(bool available);
     TapEvent press(int x, int y);
@@ -47,8 +52,9 @@ private:
         lv_obj_t *object;
         Input input;
         const char *name;
+        bool settings;
     };
-    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name);
+    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false);
     void control(Rect bounds, const char *text, Action action, unsigned color);
     std::array<Target, 7> targets_{}; // Two scores, two corrections and three footer buttons.
     unsigned target_count_ = 0;

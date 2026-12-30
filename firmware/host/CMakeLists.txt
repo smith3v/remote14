@@ -57,3 +57,8 @@ if(REMOTE14_SIM)
     add_test(NAME simulator COMMAND remote14_sim --test)
     set_tests_properties(simulator PROPERTIES ENVIRONMENT "SDL_VIDEODRIVER=dummy" TIMEOUT 20)
 endif()
+
+add_executable(wifi_test ../tests/wifi_scenario.cpp ../wifi/profiles.cpp)
+target_compile_features(wifi_test PRIVATE cxx_std_17)
+target_include_directories(wifi_test PRIVATE ../wifi)
+add_test(NAME wifi_test COMMAND wifi_test)

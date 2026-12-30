@@ -19,6 +19,8 @@ def wait_for_result(process, uart, timeout=20):
         if b"REMOTE14_QEMU_PASS" in lines:
             if lines.count(b"REMOTE14_QEMU_START") != 1:
                 raise SystemExit("Missing C6 startup marker")
+            if lines.count(b"REMOTE14_WIFI_PASS") != 1:
+                raise SystemExit("Missing Wi-Fi scenario marker")
             return
         time.sleep(0.1)
     raise SystemExit(f"No C6 pass marker within {timeout} seconds")
