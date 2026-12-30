@@ -1,10 +1,28 @@
 # Firmware builds
 
 The ESP32-C6 image runs the Offline interface with USB Serial/JTAG logging.
-No network, phone, battery, SD card or pairing is required. Radios and
-microphones stay off. **Hardware unverified** until
-[#5](https://github.com/smith3v/remote14/issues/5). See the
-[board assumptions](../hardware/README.md) before flashing.
+No network, phone, battery, SD card or pairing is required. Radios start
+off. Microphones and BLE stay off. See the [board assumptions](../hardware/README.md)
+before flashing.
+
+## Scan on the handheld
+
+Tap **Settings** to start a passive 2.4 GHz scan. The list shows up to 16
+visible access points, four per page, with security, channel and signal in
+dBm. **More** cycles through pages. Duplicate names can represent different
+access points. Non-printable and non-ASCII bytes appear as question marks.
+The scanner never joins a network or saves credentials.
+
+**Rescan** starts a fresh scan. **Back** or KEY returns to the menu immediately.
+An in-progress scan finishes in the background and stops the Wi-Fi driver.
+The system event loop and TCP/IP stack remain initialized after first use.
+If shutdown fails, restart the device before another scan.
+
+For a USB check, compare the initial menu, three scans and the idle menu in
+the [serial monitor](USB.md). Record the scan row count, driver shutdown,
+worker stack minimum and the memory samples after returning to the menu.
+Keep nearby network names private. Try returning to Offline during a scan
+and confirm that late results do not interrupt scoring.
 
 ## Apple Silicon
 

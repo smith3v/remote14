@@ -8,6 +8,10 @@
 static_assert(LVGL_VERSION_MAJOR == 9 && LVGL_VERSION_MINOR == 2 && LVGL_VERSION_PATCH == 2);
 static_assert(LV_COLOR_DEPTH == 16);
 
+#ifdef REMOTE14_DEVICE_SCAN
+namespace remote14::wifi { extern const Scanner device_scanner; }
+#endif
+
 extern "C" void app_main()
 {
     using namespace remote14;
@@ -27,7 +31,11 @@ extern "C" void app_main()
         sample_memory("failed");
         return;
     }
+#ifdef REMOTE14_DEVICE_SCAN
+    View view(&wifi::device_scanner);
+#else
     View view;
+#endif
     view.start();
     read_power(view);
     lv_timer_handler();
@@ -39,6 +47,9 @@ extern "C" void app_main()
         uint32_t now = lv_tick_get();
         auto before = view.snapshot();
         read_controls(view, now);
+#ifdef REMOTE14_DEVICE_SCAN
+        if (view.poll_scan()) sample_memory("scan_done");
+#endif
         if (now - power_at >= 2000) {
             read_power(view);
             power_at = now;
