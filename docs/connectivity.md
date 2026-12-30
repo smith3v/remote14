@@ -9,8 +9,9 @@
    match must never open the configuration network.
 2. Start a temporary password-protected SoftAP with a unique device suffix
    and a fresh random password. Show a Wi-Fi QR code on the remote. Join from
-   a phone or laptop. Offer a captive setup page and show a fallback URL
-   such as `http://192.168.4.1` on screen.
+   a phone or laptop. Assign `192.168.14.14` to the SoftAP interface.
+   Offer a captive setup page and show `http://192.168.14.14` on screen
+   for manual access.
 3. Serve configuration only on the setup interface. Require an active setup
    session for changes. Never return stored passwords or tokens to the page.
    Scan for 2.4 GHz networks or accept a manually entered SSID and security

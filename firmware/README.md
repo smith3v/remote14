@@ -173,6 +173,37 @@ across builds with the same partition table. Gym and Phone are seeded once.
 Deleting a profile persists. Removing the build directory (including with
 `make clean`) clears the demo state. Benchmarks use separate temporary images.
 
+#### Browser setup on a Mac
+
+1. Run `make sim-qemu SETUP=1` or choose **Settings → Setup** in an
+   existing simulator window. Open [the local setup page](http://127.0.0.1:1414/)
+   on the same Mac. Use synthetic credentials only.
+2. Select **Phone** with the demo password `synthetic`, or choose manual entry
+   for an absent 2.4 GHz hotspot. **Rescan** asks the guest for its four
+   simulated networks. Joining Guest requires explicit open-network approval.
+3. Choose **Remember** for encrypted NVS or **Use once** for RAM. The guest
+   ends setup after accepting a profile and reports the simulated connection
+   result. An absent hotspot stays on the list under **More**. It cannot
+   actually appear until the scan fixture changes.
+4. Cancel from either screen or wait five idle minutes. Reopen Setup and
+   reload the page for a fresh session. Closing the simulator stops the bridge.
+
+The [Python bridge](qemu/setup_bridge.py) serves a [self-contained page](qemu/setup.html)
+on Mac loopback only. The session endpoint supplies a short-lived form token
+and scan fixtures. The bridge checks the request origin and session, then
+sends one bounded request over UART0. The guest checks the session again
+and applies changes on its Wi-Fi worker. The browser never receives stored
+keys. Other local processes on this Mac can access an active demo session.
+Do not expose the port to the LAN. The QR and `http://192.168.14.14` remain
+previews of the physical SoftAP. QEMU does not broadcast a network.
+
+Run `make sim-qemu BENCH=web` for three cold boots with an isolated loopback
+port and disposable flash. Tests cover invalid and stale submissions, origin
+checks, scan refresh, cancellation, a remembered hidden hotspot and a
+temporary connection. The second and third boots must leave flash unchanged.
+
+#### Simulator checks
+
 Run `make sim-qemu BENCH=nvs` for four cold boots of one test image.
 The first saves Borrowed after forgetting Phone. The second uses Phone
 once and disconnects. The third checks that Phone is unsaved, reconnects
@@ -182,13 +213,13 @@ flash image byte for byte across the Use once and read-only boots.
 
 Run `make sim-qemu BENCH=wifi` for a hidden-window replay. It sends taps
 through UART1 and checks rendered network selections, cancellation,
-disconnection and a return to Offline scoring.
+disconnection, two QR sessions and a return to Offline scoring.
 
 Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
 The SDL process displays RGB565 strips compressed by run length.
 An inherited socket pair connects it to emulated UART1 for pixels and
-input. UART0 logs to `firmware/build/qemu-ui/uart.log`. No physical port
-or network listener is used. The interactive image stays under
+input. UART0 also carries diagnostics, which the bridge writes to
+`firmware/build/qemu-ui/uart.log`. No physical serial port is used. The interactive image stays under
 `build/qemu-ui`, separate from the unattended test and board bundle.
 
 Run `make sim-qemu BENCH=1` for a hidden-window check. It queues 20

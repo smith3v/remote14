@@ -61,6 +61,14 @@ Result Profiles::put(const Profile &p, std::string_view key, bool once, bool app
     return Result::Ok;
 }
 
+Result Profiles::remember_temporary(bool approve_open)
+{
+    if (!get(temporary)) return Result::Invalid;
+    auto saved = *get(temporary);
+    saved.automatic = true;
+    return put(saved, once_key_, false, approve_open);
+}
+
 bool Profiles::forget(Slot i)
 {
     if (!get(i)) return false;

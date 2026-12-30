@@ -17,6 +17,9 @@ mkdir -p "$out"
 # Share the device settings except for the UART console and relative CSV path.
 sed -e 's/CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y/CONFIG_ESP_CONSOLE_UART_DEFAULT=y/' \
     -e 's|"partitions.csv"|"../partitions.csv"|' sdkconfig.defaults > "$out/defaults.new"
+if [[ "$mode" == interactive ]]; then
+    echo 'CONFIG_LV_USE_QRCODE=y' >> "$out/defaults.new"
+fi
 if ! cmp -s "$out/defaults.new" "$out/defaults"; then
     # IDF otherwise keeps old choices in the generated configuration.
     rm -f "$out/sdkconfig"
@@ -32,7 +35,7 @@ idf.py -C qemu -B "$out" -DIDF_TARGET=esp32c6 -DREMOTE14_MODE="$mode" -DSDKCONFI
 if [[ "$mode" == interactive ]]; then
     cmake -S host -B build/sim -DREMOTE14_SIM=ON
     cmake --build build/sim --target qemu_window --parallel
-    python qemu/interactive.py "$tools" "$out" "$PWD/build/sim/qemu_window"
+    python -B qemu/interactive.py "$tools" "$out" "$PWD/build/sim/qemu_window"
 else
     python qemu/run.py "$tools" "$out"
 fi

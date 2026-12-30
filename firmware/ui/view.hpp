@@ -56,7 +56,11 @@ private:
     };
     void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false);
     void control(Rect bounds, const char *text, Action action, unsigned color);
+#ifdef REMOTE14_WIFI_DEMO
+    std::array<Target, 8> targets_{}; // Four network rows and four footer buttons.
+#else
     std::array<Target, 7> targets_{}; // Two scores, two corrections and three footer buttons.
+#endif
     unsigned target_count_ = 0;
     Target *pressed_ = nullptr;
     bool dispatch(Input input);
