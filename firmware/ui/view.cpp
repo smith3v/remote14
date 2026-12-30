@@ -283,7 +283,7 @@ void View::button(Button button)
 #endif
     if (scan_open_) {
         if (button == Button::Key || button == Button::Cancel) {
-            clear_key();
+            clear_draft();
             scan_open_ = false;
             draw();
         }

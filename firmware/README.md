@@ -12,6 +12,11 @@ visible access points, four per page, with security, channel and signal in
 dBm. **More** cycles through pages. Duplicate names can represent different
 access points. Non-printable and non-ASCII bytes appear as question marks.
 
+For a hidden network or a hotspot that is still starting, tap **Add**.
+Enter the exact SSID (1–32 printable ASCII characters), tap **Next**, choose
+Open, WPA2 or WPA3, and turn **Hidden** on for a non-broadcast SSID.
+Tap **Next** to confirm an open join or enter a password.
+
 Select a WPA2 or WPA3 personal network. Enter 8–63 printable ASCII characters
 on the handheld. Shift toggles case, #+= opens symbols, and More on the symbol
 keyboard toggles the remaining symbols. Only the length is shown. Open networks
@@ -23,9 +28,15 @@ display-only. The driver receives the original SSID bytes.
   assignment. A failed join leaves any previous profile intact. A successful
   join does not establish internet or server reachability.
 - **Saved** lists up to 16 profiles, including absent networks. Select one to
-  **Connect** or **Forget** with confirmation. **Off** disconnects Wi-Fi.
+  **Connect** or **Forget** with confirmation. Under **Preferences**, set
+  priority (1–16, higher first), Auto-connect and Hidden, then tap **Save**.
+  These settings persist without reconnecting. **Off** disconnects Wi-Fi.
   On startup the radio stays off until Settings is opened. Reconnect manually
   after a restart. Automatic failover is a separate milestone.
+- **Retry** repeats a failed join with the same credentials and save choice.
+  Turn the hotspot on first. Leaving the form, switching to Saved or Rescan,
+  or two minutes of inactivity clears unsaved input. A submitted request can
+  still finish in the background.
 - **Back** and KEY allow returning to Offline while a request finishes. A
   successful connection stays up. Switching networks drops the previous link.
 

@@ -3,9 +3,22 @@
 #include "profiles.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update };
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
-                    Storage, Full, Downgrade, NotSaved };
+                    Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth };
+
+struct Preferences {
+    unsigned priority = 1;
+    bool automatic = true;
+    bool hidden = false;
+};
+
+struct Selection {
+    char ssid[33]{};
+    Security security = Security::Wpa2;
+    Preferences preferences{};
+    Slot slot = temporary;
+};
 
 struct ScanResults {
     struct Row {
@@ -16,6 +29,7 @@ struct ScanResults {
         unsigned channel = 0;
         std::optional<Security> mode;
         Slot slot = temporary;
+        Preferences preferences{};
         void identify(std::string_view raw) {
             for (unsigned i = 0; i < raw.size() && i < 32; ++i) {
                 ssid[i] = raw[i];
@@ -47,7 +61,7 @@ struct ScanResults {
 // One outstanding job. The worker copies the key before start returns.
 // A completed snapshot stays valid until the next start.
 struct Scanner {
-    bool (*start)(Job, unsigned, std::string_view);
+    bool (*start)(Job, const Selection &, std::string_view);
     const ScanResults *(*poll)();
     bool (*connected)();
 };

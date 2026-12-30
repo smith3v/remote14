@@ -169,13 +169,15 @@ void scan_scenario()
     static bool ready = false, start_ok = true;
     static unsigned starts = 0;
     static wifi::Job last;
+    static wifi::Selection selected;
     static bool linked = false;
     const wifi::Scanner scanner{
-        [](wifi::Job job, unsigned index, std::string_view key) {
+        [](wifi::Job job, const wifi::Selection &selection, std::string_view key) {
+            selected = selection;
             ++starts;
             last = job;
             if (job == wifi::Job::Remember)
-                require(index == 0 && key == "12345678", "Keyboard submission");
+                require(key == "12345678", "Keyboard submission");
             else require(key.empty(), "Unexpected credential");
             return start_ok;
         },
@@ -218,12 +220,25 @@ void scan_scenario()
     for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
     require(!count_labels(root, "12345678"), "Password echoed");
     tap(360, 430);
-    require(last == wifi::Job::Remember, "Missing save request");
+    require(last == wifi::Job::Remember && !std::strcmp(selected.ssid, "Court"), "Missing save request");
     results.status = wifi::Status::Saved;
     results.saved_count = 1;
     results.saved[0] = results.rows[0];
+    results.saved[0].slot = 7;
     linked = true;
     require(device.poll_scan() && count_labels(root, "Joined and saved"), "Missing save result");
+    tap(150, 425);
+    tap(100, 100);
+    tap(220, 170);
+    tap(410, 165);
+    tap(200, 245);
+    tap(220, 345);
+    tap(370, 430);
+    require(last == wifi::Job::Update && selected.slot == 7 &&
+            selected.preferences.priority == 2 && !selected.preferences.automatic &&
+            selected.preferences.hidden, "Profile edit did not preserve slot or preferences");
+    results.status = wifi::Status::Updated;
+    require(device.poll_scan() && count_labels(root, "Settings saved"), "Missing edit result");
     tap(150, 425);
     tap(100, 100);
     tap(220, 260);
@@ -241,6 +256,47 @@ void scan_scenario()
     tap(165, 425);
     require(last == wifi::Job::Once && device.poll_scan(), "Open join");
     tap(50, 425);
+    tap(315, 425);
+    tap(360, 430);
+    require(count_labels(root, "Enter network name (SSID)"), "Empty SSID accepted");
+    tap(25, 130);
+    tap(72, 130);
+    tap(360, 430);
+    tap(400, 200);
+    tap(200, 335);
+    tap(360, 430);
+    for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
+    tap(360, 430);
+    require(last == wifi::Job::Remember && !std::strcmp(selected.ssid, "12") &&
+            selected.security == wifi::Security::Wpa3 && selected.preferences.hidden,
+            "Manual hidden network");
+    results.status = wifi::Status::Missing;
+    linked = false;
+    require(device.poll_scan() && count_labels(root, "Retry"), "Missing hotspot retry");
+    const unsigned before_retry = starts;
+    tap(220, 260);
+    require(starts == before_retry + 1 && last == wifi::Job::Remember &&
+            !std::strcmp(selected.ssid, "12") && selected.preferences.hidden, "Retry lost draft");
+    results.status = wifi::Status::Auth;
+    require(device.poll_scan() && count_labels(root, "Retry"), "Authentication retry");
+    lv_tick_inc(120000);
+    device.poll_scan();
+    require(!count_labels(root, "Retry") && count_labels(root, "Add"), "Retry draft expired");
+    tap(315, 425);
+    tap(25, 130);
+    tap(360, 430);
+    tap(50, 210);
+    tap(360, 430);
+    require(count_labels(root, "Join an unencrypted network?"), "Manual open approval");
+    tap(50, 425);
+    tap(315, 425);
+    tap(25, 130);
+    tap(360, 430);
+    tap(360, 430);
+    for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
+    lv_tick_inc(120000);
+    device.poll_scan();
+    require(count_labels(root, "Add"), "Keyboard draft expired");
     start_ok = false;
     tap(390, 425);
     require(count_labels(root, "Scan failed"), "Missing worker failure");
