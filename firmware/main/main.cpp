@@ -41,6 +41,9 @@ extern "C" void app_main()
     lv_timer_handler();
     ESP_LOGI("remote14", "Offline ready. Radios off");
     sample_memory("menu");
+#ifdef REMOTE14_DEVICE_SCAN
+    view.load_profiles();
+#endif
     uint32_t power_at = lv_tick_get(), sampled = power_at;
     while (true) {
         vTaskDelay(1);

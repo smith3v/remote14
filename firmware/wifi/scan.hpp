@@ -3,7 +3,7 @@
 #include "profiles.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load };
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
                     Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting };
 
@@ -43,7 +43,7 @@ struct ScanResults {
     bool shutdown_failed = false;
     bool storage = false;
     Status status = Status::None;
-    Slot attempted = temporary;
+    Slot attempted = temporary, active = temporary;
 
     unsigned edit_count(unsigned index) const {
         return automatic_count + (saved[index].preferences.position == 0);

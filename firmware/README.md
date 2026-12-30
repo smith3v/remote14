@@ -7,12 +7,15 @@ before flashing.
 
 ## Wi-Fi on the handheld
 
-Tap **Settings** to start a passive 2.4 GHz scan. The list shows up to 16
+**Settings** opens **Saved** when profiles exist. A check marks the active
+network. Tap **+ Add network** to start a passive 2.4 GHz scan. With no
+profiles, opening Settings starts the scan. **Back** returns to the saved
+list without rescanning. **Nearby** shows up to 16
 visible access points, four per page, with security, channel and signal in
 dBm. **More** cycles through pages. Duplicate names can represent different
 access points. Non-printable and non-ASCII bytes appear as question marks.
 
-For a hidden network or a hotspot that is still starting, tap **Add**.
+For a hidden network or a hotspot that is still starting, tap **Manual** on Nearby.
 Enter the exact SSID (1–32 printable ASCII characters), tap **Next**, choose
 Open, WPA2 or WPA3, then choose **Visible** (default) or **Hidden**
 under **Network visibility**. The selected option is highlighted in mint.
@@ -36,17 +39,19 @@ display-only. The driver receives the original SSID bytes.
   icon. Turning Auto-connect on appends the network unless you move it.
   The initial list preserves the previous selection order, including ties.
   These settings persist without reconnecting. **Off** disconnects Wi-Fi.
-  On startup the radio stays off until Settings is opened.
-- While disconnected, **Saved → Auto** starts a session if at least one
-  saved profile allows Auto-connect. The station tries matching visible
-  networks and configured hidden networks in list order, allowing up
+- On every boot, Offline becomes available before profile loading. If at least
+  one saved profile allows Auto-connect, **Auto** starts in the background.
+  Otherwise the radio stays off until a scan or connection is requested.
+  The station tries matching visible networks and configured hidden
+  networks in list order, allowing up
   to eight seconds for each join. After link loss it retries the previous
   network twice, skipping further retries on authentication failure. It
   then tries alternatives and waits 30 seconds before a new scan if none
   work. The station keeps a working link when a preferred network returns.
 - **Back** keeps Auto running during scoring. Reopen Settings to see
   the active network. **Off** stops after the current attempt and disconnects.
-  Start Auto again after a reboot. Auto currently checks Wi-Fi and IPv4 only.
+  Auto stays off until reboot or **Saved → Auto**. Manual joins take over
+  for this session. Auto currently checks Wi-Fi and IPv4 only.
   A captive portal can still appear connected until the HTTPS step of #11.
 - **Retry** repeats a failed join with the same credentials and save choice.
   Turn the hotspot on first. Leaving the form, switching to Saved or Rescan,

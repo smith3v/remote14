@@ -6,8 +6,11 @@
 
 1. Open **Settings** on Remote14. Keep Offline immediately available on a
    fresh device. Never interrupt scoring to ask for network settings.
-2. Select a 2.4 GHz network from the scan. For a hidden or absent network,
-   tap **Add**, enter the SSID and select security and visibility.
+2. Settings opens **Saved** without a new scan when profiles exist. A check
+   marks the connected network. Tap **+ Add network** to scan nearby 2.4 GHz
+   networks. With no saved profiles the scan starts on entry. Tap **Manual**
+   to enter an absent or hidden SSID and select security and visibility.
+   **Back** from Nearby returns to Saved when profiles exist.
 3. Enter the password on the handheld. Mask it and suppress touch traces
    during entry. Require explicit approval for open networks. Choose
    **Remember** or **Use once**. Clear draft credentials on cancellation or
@@ -45,11 +48,12 @@ for automatic use. Never downgrade a protected profile to an open one.
 
 ## Start automatic selection
 
-Start **Auto** from **Settings → Saved** while disconnected. Only saved
-profiles with Auto-connect enabled participate. **Back** leaves the session
-running during Offline scoring. **Off** stops the session after any pending
-attempt and disconnects the station. A reboot always starts with the radio
-off. Manual joins and **Use once** do not start an automatic session.
+Show Offline first, then load profiles in a worker. If any saved profile
+allows Auto-connect, start **Auto** in the background on every boot.
+Otherwise leave the radio off. Never open Settings automatically.
+**Back** leaves Auto running during scoring. **Off** disconnects after any
+pending attempt and stops Auto until the next boot or a tap on **Auto**.
+A manual join, including **Use once**, takes over from Auto for this session.
 
 ## Decide whether a network works
 

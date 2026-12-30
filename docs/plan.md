@@ -93,11 +93,12 @@ initial Offline image independent of network initialization.
    Support known open networks by explicit approval. Use the
    ESP32-C6 HMAC provider with a separately provisioned KEY4 for encrypted
    profile storage. Never provision eFuses on boot.
-2. [#10](https://github.com/smith3v/remote14/issues/10) Configure Wi-Fi entirely on the touchscreen. Support
-   scanned and manually entered networks, including hidden SSIDs and a
+2. [#10](https://github.com/smith3v/remote14/issues/10) Configure Wi-Fi entirely on the touchscreen. Show saved
+   profiles first. Support scanned and manual networks, hidden SSIDs and a
    hotspot that is still starting. Show progress, retry and errors on screen.
-3. [#11](https://github.com/smith3v/remote14/issues/11) Start automatic selection from Saved and recover
-   from link loss using approved profiles. Check the configured service over
+3. [#11](https://github.com/smith3v/remote14/issues/11) After rendering Offline, start Auto in
+   the background if any profile permits it. Recover from link loss using
+   approved profiles. Check the configured service over
    HTTPS. Skip captive portals, bound retries and keep a healthy link during play.
 
 **Done when** a scorekeeper can configure Wi-Fi on the handheld alone.

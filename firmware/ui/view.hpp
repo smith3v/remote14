@@ -26,6 +26,7 @@ class View {
 public:
     explicit View(const wifi::Scanner *scanner = nullptr) : scanner_(scanner) {}
     void start();
+    void load_profiles();
     bool poll_scan();
     bool in_settings() const { return scan_open_; }
 #ifdef REMOTE14_WIFI_DEMO
@@ -47,6 +48,7 @@ private:
     void draw_scan();
     bool scan_tap(int x, int y);
     void submit(wifi::Job job);
+    void open_networks();
     void clear_key();
     void clear_draft();
     void show_length();
@@ -55,7 +57,8 @@ private:
     unsigned selected_ = 0, layout_ = 0, length_ = 0;
     wifi::Selection selection_{};
     uint32_t last_input_ = 0;
-    bool retry_ = false;
+    bool retry_ = false, scan_from_saved_ = false;
+    bool boot_pending_ = false, auto_waiting_ = false;
     bool auto_active_ = false, auto_stopping_ = false;
     uint32_t auto_finished_ = 0;
     char password_[65]{};

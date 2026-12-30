@@ -94,9 +94,12 @@ bool open_profiles()
     return ok && profiles.load();
 }
 
+std::string active_ssid;
+
 void publish_profiles()
 {
     const auto list = profiles.order();
+    results.active = temporary;
     results.saved_count = list.count;
     results.automatic_count = list.automatic;
     for (unsigned i = 0; i < list.count; ++i) {
@@ -109,13 +112,13 @@ void publish_profiles()
         row.security = p->security == Security::Open ? "Open" :
                        p->security == Security::Wpa3 ? "WPA3" : "WPA2";
         row.slot = slot;
+        if (p->ssid == active_ssid) results.active = slot;
         row.preferences = {list.position(slot), p->hidden};
     }
 }
 
 EventGroupHandle_t events;
 bool initialized = false, running = false;
-std::string active_ssid;
 
 std::atomic<int> disconnect_reason{0};
 
@@ -253,17 +256,23 @@ Request request{};
 
 Status execute()
 {
-    static const bool available = setup();
-    if (!available) return Status::Failed;
     const auto job = request.job;
+    static const bool storage = open_profiles();
+    results.storage = storage;
     results.attempted = temporary;
+    if (job == Job::Load) return Status::None;
+    if (job != Job::Update && job != Job::Forget) {
+        static const bool available = setup();
+        if (!available) {
+            if (job == Job::Scan) results.failed = true;
+            return Status::Failed;
+        }
+    }
     if (job == Job::AutoStart || job == Job::AutoNext) return auto_step(job == Job::AutoStart);
-    auto_join.reset();
+    if (job != Job::Scan) auto_join.reset();
     const auto &selection = request.selection;
     const auto &prefs = selection.preferences;
     if (job == Job::Scan) {
-        static const bool storage = open_profiles();
-        results.storage = storage;
         results.count = 0;
         results.rows = {};
         results.failed = !radio() || scan() != ESP_OK;
