@@ -1,5 +1,5 @@
 #include "failover.hpp"
-#include "setup.hpp"
+#include "station.hpp"
 #include <cstdio>
 
 using namespace remote14::wifi;
@@ -42,68 +42,39 @@ struct FakeStore : Store {
 
 #define CHECK(test) do { if (!(test)) { std::printf("Wi-Fi check failed at line %d\n", __LINE__); return false; } } while (0)
 
-static bool setup_scenario()
+static bool station_scenario()
 {
-    static FakeStore store;
-    Profiles profiles(store);
-    CHECK(profiles.load());
-    Setup setup;
-    constexpr auto key = "synthetic";
-    const Profile phone{"Absent phone", Security::Wpa2};
-    const Profile hidden{"Hidden", Security::Wpa3, true};
-    CHECK(!setup.submit(0, 0, profiles, phone, key, false));
-    auto cancelled = setup.start(10);
-    setup.close();
-    CHECK(!setup.submit(cancelled, 11, profiles, phone, key, false));
-    auto current = setup.start(20);
-    CHECK(!setup.submit(cancelled, 30, profiles, phone, key, false));
-    CHECK(!store.writes);
-    store.fail = true;
-    CHECK(setup.submit(current, 40, profiles, phone, key, false) == Result::StorageError);
-    store.fail = false;
-    CHECK(setup.submit(current, 50, profiles, phone, key, false) == Result::Ok);
-    CHECK(!setup.submit(current, 51, profiles, hidden, key, false));
-    CHECK(!profiles.next(nullptr, 0, 0));
-    const Signal scan[] = {{"Absent phone", Security::Wpa2, -60}};
-    CHECK(profiles.next(scan, 1, 0) == 0);
+    unsigned bits = 0;
+    auto deliver = [&](station::Update update) {
+        bits = (bits & ~update.clear) | update.set;
+    };
 
-    auto transient = setup.start(60);
-    CHECK(setup.submit(transient, 70, profiles, hidden, key, true) == Result::Ok);
-    CHECK(profiles.next(nullptr, 0, 0) == temporary && store.writes == 1);
-    CHECK(profiles.forget(temporary));
-    auto open = setup.start(80);
-    CHECK(setup.submit(open, 90, profiles, {"Guest", Security::Open}, "", false)
-          == Result::ApprovalRequired);
-    CHECK(!setup.submit(open, 90 + Setup::idle_ms, profiles, phone, key, false));
+    // The old lease timer fires while the next connection waits for DHCP.
+    deliver(station::lost_ip);
+    CHECK(!(bits & station::wake));
+    deliver(station::got_ip);
+    CHECK(station::connected(bits, "Court"));
+    deliver(station::lost_ip);
+    CHECK(!station::connected(bits, "Court"));
+    deliver(station::got_ip);
+    CHECK(station::connected(bits, "Court"));
 
-    constexpr std::uint32_t start = UINT32_MAX - 100;
-    auto timed = setup.start(start);
-    CHECK(setup.activity(timed, start + Setup::idle_ms - 1));
-    CHECK(!setup.expire(start + 2 * Setup::idle_ms - 2));
-    CHECK(setup.expire(start + 2 * Setup::idle_ms - 1));
-    CHECK(!setup.activity(timed, start + 2 * Setup::idle_ms));
-    CHECK(store.writes == 1);
+    // A real disconnect must still end a pending wait.
+    deliver(station::link_down);
+    CHECK((bits & station::wake) == station::disconnected);
+    CHECK(!station::connected(bits, "Court"));
 
-    // Updating the password through setup must keep preferences set on the remote.
-    Profile edited = phone;
-    edited.priority = 5;
-    edited.automatic = false;
-    CHECK(profiles.put(edited, key, false) == Result::Ok);
-    auto update = setup.start(100);
-    Profile form = phone;
-    form.hidden = true;
-    form.priority = 1;
-    CHECK(setup.submit(update, 110, profiles, form, "replacement", false) == Result::Ok);
-    CHECK(profiles.load());
-    const auto *saved = profiles.get(0);
-    CHECK(saved && saved->priority == 5 && !saved->automatic && saved->hidden);
-    CHECK(store.keys[0] == "replacement" && !profiles.next(scan, 1, 0));
+    // The wait timed out before the worker received the address.
+    bits = 0;
+    deliver(station::got_ip);
+    CHECK(bits & station::addressed);
+    CHECK(!station::connected(bits, ""));
     return true;
 }
 
 bool wifi_scenario()
 {
-    CHECK(setup_scenario());
+    CHECK(station_scenario());
     using S = Security;
     using R = Result;
     static FakeStore store;

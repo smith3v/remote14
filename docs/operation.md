@@ -9,6 +9,13 @@ Dash14 session exists, first offer to resume it with its match identity,
 last known score and pending count. Keep the queue if recovery is deferred.
 Never attach it to a new match or mix it with Offline.
 
+### Settings
+
+Configure Wi-Fi on the handheld. Choose a network, enter its password and
+select **Remember** or **Use once**. Show the result on the touchscreen.
+Keep setup accessible outside play. Connection loss never opens Settings.
+Future BLE pairing will use the same screen for selection and confirmation.
+
 ### Offline counter
 
 Always show **OFFLINE**, **Home** and **Away** in text. Start a new counter

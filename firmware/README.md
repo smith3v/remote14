@@ -5,24 +5,36 @@ No network, phone, battery, SD card or pairing is required. Radios start
 off. Microphones and BLE stay off. See the [board assumptions](../hardware/README.md)
 before flashing.
 
-## Scan on the handheld
+## Wi-Fi on the handheld
 
 Tap **Settings** to start a passive 2.4 GHz scan. The list shows up to 16
 visible access points, four per page, with security, channel and signal in
 dBm. **More** cycles through pages. Duplicate names can represent different
 access points. Non-printable and non-ASCII bytes appear as question marks.
-The scanner never joins a network or saves credentials.
 
-**Rescan** starts a fresh scan. **Back** or KEY returns to the menu immediately.
-An in-progress scan finishes in the background and stops the Wi-Fi driver.
-The system event loop and TCP/IP stack remain initialized after first use.
-If shutdown fails, restart the device before another scan.
+Select a WPA2 or WPA3 personal network. Enter 8–63 printable ASCII characters
+on the handheld. Shift toggles case, #+= opens symbols, and More on the symbol
+keyboard toggles the remaining symbols. Only the length is shown. Open networks
+require explicit confirmation. Enterprise and other unsupported modes are
+display-only. The driver receives the original SSID bytes.
 
-For a USB check, compare the initial menu, three scans and the idle menu in
-the [serial monitor](USB.md). Record the scan row count, driver shutdown,
-worker stack minimum and the memory samples after returning to the menu.
-Keep nearby network names private. Try returning to Offline during a scan
-and confirm that late results do not interrupt scoring.
+- **Use once** keeps the key in RAM. It does not update a saved profile.
+- **Remember** saves or replaces a profile only after association and IPv4
+  assignment. A failed join leaves any previous profile intact. A successful
+  join does not establish internet or server reachability.
+- **Saved** lists up to 16 profiles, including absent networks. Select one to
+  **Connect** or **Forget** with confirmation. **Off** disconnects Wi-Fi.
+  On startup the radio stays off until Settings is opened. Reconnect manually
+  after a restart. Automatic failover is a separate milestone.
+- **Back** and KEY allow returning to Offline while a request finishes. A
+  successful connection stays up. Switching networks drops the previous link.
+
+With no protected device key, **Remember** is unavailable. See the storage
+requirements below. For a USB check, use a test hotspot. Confirm that Remember
+survives a restart, Saved → Connect works without retyping the key, Forget
+survives a second restart and Use once leaves no new profile. Compare the
+[USB memory samples](USB.md) during scans, joins and Offline scoring. Do not
+share passwords, network names or raw serial output.
 
 ## Apple Silicon
 
@@ -54,7 +66,7 @@ once. It includes `make setup`.
 **Automated checks**
 
 - `make test-sim` runs the native UI regression suite used in CI, including
-  score layout checks from 0 to 99, Undo, lock and navigation.
+  scoring, navigation and touchscreen Wi-Fi setup with synthetic networks.
 - [`make test-qemu`](#optional-esp32-c6-smoke-test) boots the emulated C6
   and checks scoring and reset with scripted taps.
 - `make sim-qemu BENCH=1` measures the interactive simulator's response
@@ -191,35 +203,6 @@ across builds with the same partition table. Gym and Phone are seeded once.
 Deleting a profile persists. Removing the build directory (including with
 `make clean`) clears the demo state. Benchmarks use separate temporary images.
 
-#### Browser setup on a Mac
-
-1. Run `make sim-qemu SETUP=1` or choose **Settings → Setup** in an
-   existing simulator window. Open [the local setup page](http://127.0.0.1:1414/)
-   on the same Mac. Use synthetic credentials only.
-2. Select **Phone** with the demo password `synthetic`, or choose manual entry
-   for an absent 2.4 GHz hotspot. **Rescan** asks the guest for its four
-   simulated networks. Joining Guest requires explicit open-network approval.
-3. Choose **Remember** for encrypted NVS or **Use once** for RAM. The guest
-   ends setup after accepting a profile and reports the simulated connection
-   result. An absent hotspot stays on the list under **More**. It cannot
-   actually appear until the scan fixture changes.
-4. Cancel from either screen or wait five idle minutes. Reopen Setup and
-   reload the page for a fresh session. Closing the simulator stops the bridge.
-
-The [Python bridge](qemu/setup_bridge.py) serves a [self-contained page](qemu/setup.html)
-on Mac loopback only. The session endpoint supplies a short-lived form token
-and scan fixtures. The bridge checks the request origin and session, then
-sends one bounded request over UART0. The guest checks the session again
-and applies changes on its Wi-Fi worker. The browser never receives stored
-keys. Other local processes on this Mac can access an active demo session.
-Do not expose the port to the LAN. The QR and `http://192.168.14.14` remain
-previews of the physical SoftAP. QEMU does not broadcast a network.
-
-Run `make sim-qemu BENCH=web` for three cold boots with an isolated loopback
-port and disposable flash. Tests cover invalid and stale submissions, origin
-checks, scan refresh, cancellation, a remembered hidden hotspot and a
-temporary connection. The second and third boots must leave flash unchanged.
-
 #### Simulator checks
 
 Run `make sim-qemu BENCH=nvs` for four cold boots of one test image.
@@ -231,12 +214,12 @@ flash image byte for byte across the Use once and read-only boots.
 
 Run `make sim-qemu BENCH=wifi` for a hidden-window replay. It sends taps
 through UART1 and checks rendered network selections, cancellation,
-disconnection, two QR sessions and a return to Offline scoring.
+disconnection and a return to Offline scoring.
 
 Unlike `make sim`, this runs LVGL and scoring inside the C6 guest.
 The SDL process displays RGB565 strips compressed by run length.
 An inherited socket pair connects it to emulated UART1 for pixels and
-input. UART0 also carries diagnostics, which the bridge writes to
+input. QEMU writes UART0 diagnostics directly to
 `firmware/build/qemu-ui/uart.log`. No physical serial port is used. The interactive image stays under
 `build/qemu-ui`, separate from the unattended test and board bundle.
 
@@ -280,11 +263,21 @@ a replacement image while preserving the previous one. The final 1,984 KiB
 hold 4 KiB of NVS keys, 60 KiB of settings and a 1,920 KiB raw journal.
 The build checks the generated table and actual image length against both slots.
 
-On the physical board these are reservations only. Before storing credentials, protect the key
-partition with flash encryption and initialize settings with
-[encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html).
-The encrypted flags on keys and journal require flash encryption to take effect.
-This build provisions no keys and burns no eFuses. Journal durability and
+The handheld uses the ESP-IDF 5.4.2 HMAC provider and
+[encrypted NVS](https://docs.espressif.com/projects/esp-idf/en/v5.4.2/esp32c6/api-reference/storage/nvs_encryption.html)
+on `settings` (namespace `wifi`, record version 1). Reserve eFuse
+`BLOCK_KEY4` for one device-specific random 256-bit `HMAC_UP` key, with read
+and write protection. Provisioning is an irreversible, separate owner decision.
+The firmware only reads the provider configuration. It never burns eFuses,
+stores a raw key in `nvs_keys`, erases settings on error or falls back to
+plaintext storage.
+
+Keep the same HMAC block, provider, partition layout and record format across
+updates. No key file is required. Flash erase loses profiles, not the eFuse.
+Copying flash to a different device does not transfer the key. Any firmware
+running on this development board can request HMAC operations with that slot.
+Treat firmware as trusted. Secure Boot and flash encryption are not enabled.
+The journal encryption flag alone provides no protection. Journal durability and
 automatic OTA rollback still require implementation. Before changing offsets
 or formats, verify both images can read settings and replay pending events
 across upgrade and rollback.
@@ -416,5 +409,5 @@ minimum unused is the lifetime high-water reading for the UI task.
 Investigate declining idle free bytes, shrinking largest blocks,
 allocation failures or stack exhaustion. Keep only sanitized readings.
 
-Repeat with setup (#10), TLS reconnects (#11) and OTA (#18), adding
+Repeat with touchscreen setup (#10), TLS reconnects (#11) and OTA (#18), adding
 stack samples for new workers and recording network conditions.

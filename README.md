@@ -3,8 +3,8 @@
 Remote14 is a dedicated handheld volleyball scoring remote for the
 [Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16).
 Run `make help` for build commands or see the [firmware guide](firmware/README.md).
-The handheld supports Offline scoring and on-demand 2.4 GHz scans in
-Settings. Online scoring is still unavailable.
+The handheld supports Offline scoring and 2.4 GHz Wi-Fi connections in
+Settings. Saving profiles requires a provisioned device key. Online scoring is still unavailable.
 
 ## Choose a mode
 
@@ -14,11 +14,13 @@ Settings. Online scoring is still unavailable.
   Telegram, then claim it on the remote. Telegram shows the confirmed score
   and lets the owner take control back.
 
-**Settings** will manage networks, the server URL, device name and pairing.
+Configure Wi-Fi directly in **Settings** on the touchscreen. Server configuration
+and pairing are planned.
 
 A future extension could connect either mode to a [Score14](https://github.com/smith3v/score14)
-board. Its buttons and the touchscreen feed the same scoring logic. A phone
-can provide a hotspot but never has to relay an update.
+board. Start and confirm BLE pairing on the Remote14 screen. Board buttons
+and the touchscreen would feed the same scoring logic. A phone can provide
+a hotspot but is optional.
 
 ```mermaid
 flowchart TD
@@ -27,7 +29,6 @@ flowchart TD
     R["Remote14"] <-->|"HTTPS over Wi-Fi"| D
     B["Score14"] -->|"BLE button events"| R
     R -->|"BLE score snapshots"| B
-    P["Phone or laptop"] -.->|"Device setup page"| R
 ```
 
 ## Project guide

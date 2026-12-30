@@ -39,8 +39,6 @@ using namespace widgets;
 
 namespace {
 constexpr int tap_tolerance = 24;
-constexpr Rect scan_back{16, 392, 134, 72}, scan_more{172, 392, 134, 72};
-constexpr Rect rescan{328, 392, 136, 72};
 constexpr Rect offline{24, 132, 432, 112};
 constexpr Rect unavailable[] = {{24, 260, 432, 82}, {24, 358, 432, 82}};
 
@@ -99,61 +97,6 @@ void View::ScoreControls::update(unsigned score) const
 
 void View::start() { draw(); }
 
-void View::scan_tap(int x, int y)
-{
-    if (scan_open_ && scan_back.contains(x, y)) {
-        scan_open_ = false;
-    } else if (scan_open_ && scan_more.contains(x, y)) {
-        offset_ = offset_ + 4 < results_->count ? offset_ + 4 : 0;
-    } else {
-        scan_open_ = true;
-        if (scanning_ || (results_ && results_->shutdown_failed)) return;
-        offset_ = 0;
-        results_ = nullptr;
-        scanning_ = scanner_->start();
-    }
-}
-
-bool View::poll_scan()
-{
-    if (!scanning_ || (scan_open_ && pressed_)) return false;
-    results_ = scanner_->poll();
-    if (!results_) return false;
-    scanning_ = false;
-    // A late completion must not interrupt a score tap or reopen Settings.
-    if (scan_open_) draw();
-    else network(network_);
-    return true;
-}
-
-void View::draw_scan()
-{
-    auto button = [this](Rect bounds, const char *name, unsigned color) {
-        auto *object = tile(bounds, color);
-        label(object, name, color == slate ? white : night, &lv_font_montserrat_24);
-        bind(bounds, object, {}, name, true);
-    };
-    button(scan_back, "Back", slate);
-    auto message = [](const char *text) {
-        label(lv_screen_active(), text, white, &lv_font_montserrat_24, LV_ALIGN_CENTER);
-    };
-    if (scanning_) return message("Looking for 2.4 GHz networks");
-    if (results_ && results_->shutdown_failed) return message("Restart to stop Wi-Fi");
-    button(rescan, "Rescan", mint);
-    if (!results_ || results_->failed) return message("Scan failed");
-    if (!results_->count) return message("No networks found");
-    if (results_->count > 4) button(scan_more, "More", slate);
-    for (unsigned i = offset_; i < results_->count && i < offset_ + 4; ++i) {
-        const auto &row = results_->rows[i];
-        auto *card = tile({16, 70 + 79 * int(i - offset_), 448, 72}, slate);
-        auto *name = label(card, row.name, white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 16, -12);
-        lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(name, 410);
-        auto *info = label(card, "", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 16, 17);
-        lv_label_set_text_fmt(info, "%s    Ch %u    %d dBm", row.security, row.channel, row.rssi);
-    }
-}
-
 void View::draw()
 {
     const auto s = snapshot();
@@ -192,7 +135,7 @@ void View::draw()
             if (i && has_settings) {
                 bind(unavailable[i], row, {}, "Settings", true);
                 label(row, "Settings", white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24);
-                label(row, scanner_ ? "Scan Wi-Fi  " LV_SYMBOL_RIGHT : "Wi-Fi  " LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
+                label(row, "Wi-Fi  " LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
                 continue;
             }
             label(row, i ? "Settings" : "Online", muted, &lv_font_montserrat_24,
@@ -239,12 +182,13 @@ void View::power(Power source, unsigned percent)
 void View::network(bool available)
 {
     network_ = available;
-    if (scanning_) return lv_label_set_text(wifi_, "Scanning...");
+    if (scanning_) return lv_label_set_text(wifi_, job_ == wifi::Job::Scan ? "Scanning..." : "Working...");
     if (results_ && results_->shutdown_failed) return lv_label_set_text(wifi_, "Radio error");
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) return lv_label_set_text(wifi_, available ? "Connected" : "Disconnected");
     if (available) return lv_label_set_text(wifi_, "Wi-Fi demo on");
 #endif
+    if (scanner_) return lv_label_set_text(wifi_, available ? "Connected" : "Not connected");
     lv_label_set_text(wifi_, available ? "Wi-Fi available" : "Wi-Fi off");
 }
 
@@ -323,8 +267,7 @@ TapEvent View::release(int x, int y)
 #endif
     if (pressed_->settings && scanner_) {
         const auto *name = cancel().target;
-        scan_tap(x, y);
-        draw();
+        if (scan_tap(x, y)) draw();
         return {"accepted", name};
     }
     const auto input = pressed_->input;
@@ -340,6 +283,7 @@ void View::button(Button button)
 #endif
     if (scan_open_) {
         if (button == Button::Key || button == Button::Cancel) {
+            clear_key();
             scan_open_ = false;
             draw();
         }

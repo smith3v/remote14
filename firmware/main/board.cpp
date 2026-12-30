@@ -137,6 +137,7 @@ void read_power(View &view)
 
 void read_controls(View &view, uint32_t now)
 {
+    [[maybe_unused]] const bool private_input = view.in_settings();
     static Switch undo, lock;
     static Touch touch;
     bool key_up = undo.released(!gpio_get_level(key), now, UINT32_MAX);
@@ -145,7 +146,7 @@ void read_controls(View &view, uint32_t now)
         touch.cancel();
         [[maybe_unused]] const auto interrupted = view.cancel();
 #ifdef REMOTE14_TOUCH_TRACE
-        if (interrupted.decision)
+        if (!private_input && interrupted.decision)
             ESP_LOGI("tap", "button target=%s", interrupted.target);
 #endif
         view.button(power_up ? Button::Power : Button::Key);
@@ -157,7 +158,7 @@ void read_controls(View &view, uint32_t now)
     const auto motion = touch.update(report);
 #ifdef REMOTE14_TOUCH_TRACE
     static TouchTrace trace;
-    if (trace.sample(now, report, err, motion, touch))
+    if (!private_input && trace.sample(now, report, err, motion, touch))
         ESP_LOGI("CST9220", "%s %s", esp_err_to_name(err), trace.line);
 #endif
     [[maybe_unused]] TapEvent event;
@@ -169,7 +170,7 @@ void read_controls(View &view, uint32_t now)
     case Motion::None: break;
     }
 #ifdef REMOTE14_TOUCH_TRACE
-    if (event.decision) {
+    if (!private_input && event.decision) {
         const auto s = view.snapshot();
         ESP_LOGI("tap", "%s target=%s xy=%d,%d score=%u-%u",
                  motion == Motion::Cancel ? "report-error" : event.decision,

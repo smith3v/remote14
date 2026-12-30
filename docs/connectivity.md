@@ -2,29 +2,22 @@
 
 [Remote14](../README.md) · [Operation](operation.md) · [Recovery](synchronization.md)
 
-## Configure without an app
+## Configure Wi-Fi on the touchscreen
 
-1. Offer setup on first use when no profiles exist. Keep Offline immediately
-   available. Later, start setup explicitly from Settings. An outage during a
-   match must never open the configuration network.
-2. Start a temporary password-protected SoftAP with a unique device suffix
-   and a fresh random password. Show a Wi-Fi QR code on the remote. Join from
-   a phone or laptop. Assign `192.168.14.14` to the SoftAP interface.
-   Offer a captive setup page and show `http://192.168.14.14` on screen
-   for manual access.
-3. Serve configuration only on the setup interface. Require an active setup
-   session for changes. Never return stored passwords or tokens to the page.
-   Scan for 2.4 GHz networks or accept a manually entered SSID and security
-   type. Support hidden and currently absent hotspots.
-4. Enter a device name and an HTTPS server URL such as
-   `https://scores.example.org`. Keep both configurable in the same firmware
-   image. Close setup on completion or after five idle minutes. Report
-   connection results on the remote, since the browser may have disconnected.
+1. Open **Settings** on Remote14. Keep Offline immediately available on a
+   fresh device. Never interrupt scoring to ask for network settings.
+2. Select a 2.4 GHz network from the scan. For a hidden or absent network,
+   offer manual SSID and security entry on the same screen.
+3. Enter the password on the handheld. Mask it and suppress touch traces
+   during entry. Require explicit approval for open networks. Choose
+   **Remember** or **Use once**. Clear draft credentials on cancellation or
+   idle timeout.
+4. Show progress and the result on Remote14. Allow a retry if a hotspot is
+   still starting. Keep the candidate in RAM until it receives an IP address.
+   A failed replacement must leave the saved profile intact.
 
-**One phone, two roles.** If the setup phone will supply the hotspot, enter
-its name and password manually, save, leave setup and enable the hotspot.
-Use a 2.4 GHz compatible setting. The remote should retry while the hotspot
-starts. No second phone or app is needed.
+A phone is optional. To use one as a hotspot, enable 2.4 GHz compatibility
+and select it on Remote14. Setup requires no companion device.
 
 ## Network profiles
 
@@ -33,6 +26,11 @@ priority and auto-connect preference. Store saved credentials in encrypted
 NVS. **Use once** keeps credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
+
+On ESP32-C6 the settings partition uses HMAC-backed NVS with a protected
+device key in eFuse KEY4. Provision it separately. Keep Offline and temporary
+joins available without provisioning. See the [firmware guide](../firmware/README.md)
+for compatibility and the development board trust boundary.
 
 A typical order is home, a known venue, the operator's phone, then a borrowed
 hotspot. Join an open network only after explicit selection or prior approval
@@ -58,6 +56,7 @@ for automatic use. Never downgrade a protected profile to an open one.
 
 ## Pair with a Dash14 instance
 
+Enter the device name and HTTPS server URL in **Settings** on Remote14.
 Choose **Pair device**. Show the server identity, device name and short-lived
 code. An admin approves it through the instance's Telegram bot. Only the
 initiating device can redeem the approval using a separate private secret.
@@ -69,6 +68,13 @@ and never send it to the new host. Forgetting a Wi-Fi profile leaves server
 pairing intact. Disconnecting from a match leaves the device paired.
 Revocation removes future control rights.
 
-The final provisioning library, trust setup for private certificate
-authorities and time synchronization at cold boot remain open. Test a
-fresh device with no clock, an expired certificate and a wrong host.
+Trust setup for private certificate authorities and time synchronization at
+cold boot remain open. Test a fresh device with no clock, an expired
+certificate and a wrong host.
+
+## Future BLE pairing
+
+When Score14 integration begins, start pairing from Remote14 Settings.
+Select the nearby board, confirm its identity and show the result on the
+touchscreen. Allow cancellation there. BLE pairing is independent of Wi-Fi
+profiles and Dash14 authorization. The BLE protocol remains deferred.

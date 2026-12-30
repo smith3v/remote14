@@ -168,9 +168,19 @@ void scan_scenario()
     static wifi::ScanResults results;
     static bool ready = false, start_ok = true;
     static unsigned starts = 0;
+    static wifi::Job last;
+    static bool linked = false;
     const wifi::Scanner scanner{
-        [] { ++starts; return start_ok; },
-        []() -> const wifi::ScanResults * { return ready ? &results : nullptr; }
+        [](wifi::Job job, unsigned index, std::string_view key) {
+            ++starts;
+            last = job;
+            if (job == wifi::Job::Remember)
+                require(index == 0 && key == "12345678", "Keyboard submission");
+            else require(key.empty(), "Unexpected credential");
+            return start_ok;
+        },
+        []() -> const wifi::ScanResults * { return ready ? &results : nullptr; },
+        [] { return linked; }
     };
     View device(&scanner);
     device.start();
@@ -190,7 +200,7 @@ void scan_scenario()
     const unsigned char first[] = "Court";
     const unsigned char unsafe[] = {'A', 10, 255, 0};
     results.add(hidden, "Open", -70, 1);
-    results.add(first, "WPA2", -48, 6);
+    results.add(first, "WPA2", -48, 6, wifi::Security::Wpa2);
     for (unsigned i = 0; i < 20; ++i) results.add(unsafe, "Other", -55, 11);
     ready = true;
     require(results.count == 16 && device.poll_scan(), "Scan result bound");
@@ -201,6 +211,36 @@ void scan_scenario()
     require(!count_labels(root, "Court") && count_labels(root, "A??") == 4, "Scan page");
     for (int i = 0; i < 3; ++i) tap(230, 425);
     require(count_labels(root, "Court"), "Scan wrap");
+    results.storage = true;
+    tap(100, 100);
+    tap(360, 430);
+    require(starts == 1, "Short key submitted");
+    for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
+    require(!count_labels(root, "12345678"), "Password echoed");
+    tap(360, 430);
+    require(last == wifi::Job::Remember, "Missing save request");
+    results.status = wifi::Status::Saved;
+    results.saved_count = 1;
+    results.saved[0] = results.rows[0];
+    linked = true;
+    require(device.poll_scan() && count_labels(root, "Joined and saved"), "Missing save result");
+    tap(150, 425);
+    tap(100, 100);
+    tap(220, 260);
+    require(last == wifi::Job::Connect && device.poll_scan(), "Missing saved connection");
+    tap(150, 425);
+    tap(100, 100);
+    tap(220, 340);
+    require(last == wifi::Job::Connect, "Forgot without confirmation");
+    tap(220, 340);
+    require(last == wifi::Job::Forget && device.poll_scan(), "Missing forget request");
+    tap(50, 425);
+    results.rows[0].mode = wifi::Security::Open;
+    tap(100, 100);
+    require(count_labels(root, "Join an unencrypted network?"), "Open approval missing");
+    tap(165, 425);
+    require(last == wifi::Job::Once && device.poll_scan(), "Open join");
+    tap(50, 425);
     start_ok = false;
     tap(390, 425);
     require(count_labels(root, "Scan failed"), "Missing worker failure");
