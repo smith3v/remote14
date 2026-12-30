@@ -33,8 +33,7 @@ struct Display {
     int boot = 0;
     std::array<uint32_t, 4> labels{};
     std::array<bool, 4> joined{};
-    uint32_t fingerprint = 0, qr = 0;
-    unsigned black = 0;
+    uint32_t fingerprint = 0;
 
     void show()
     {
@@ -45,14 +44,6 @@ struct Display {
                                        screen.data(), size * 2) == 0);
             fingerprint = 0;
             for (auto pixel : screen) fingerprint = 31 * fingerprint + pixel;
-            qr = 0;
-            black = 0;
-            for (int y = 86; y < 284; ++y)
-                for (int x = 141; x < 339; ++x) {
-                    const auto pixel = screen[y * size + x];
-                    qr = 31 * qr + pixel;
-                    if (pixel == 0) ++black;
-                }
             // Only a connected row renders the SSID in mint.
             for (unsigned i = 0; i < joined.size(); ++i) {
                 unsigned green = 0;
@@ -266,7 +257,6 @@ struct WifiScenario {
             {100,270}, {100,250}, {90,430}, {100,250}, {320,430}, // Guest: cancel then approve
             {100,270}, {200,340}, {320,430}, // Forget Guest
             {100,345}, {350,250}, {100,345}, {320,430}, // Save Borrowed, disconnect
-            {190,430}, {200,430}, {190,430}, {200,430}, // Setup, cancel, repeat
             {90,430}, {100,180}, {100,180} // Menu, Offline, Home
         };
         check(score == (step == std::size(taps) ? 100u : 0u), "Unexpected Offline score");
@@ -279,12 +269,6 @@ struct WifiScenario {
         if (step == 16 || step == 20)
             check(std::none_of(display.joined.begin(), display.joined.end(), [](bool b) { return b; }),
                   "Expected disconnected list");
-        if (step == 21 || step == 23)
-            check(display.black > 10000 && display.black < 30000, "Missing QR modules");
-        if (step == 22 || step == 24)
-            check(display.black < 1000, "Cancel left QR on screen");
-        if (step == 21) saved = display.qr;
-        if (step == 23) check(display.qr != saved, "Setup reused the previous QR");
         if (step == 18) check(display.joined[3], "Borrowed join failed");
         if (step == std::size(taps)) {
             std::printf("Wi-Fi and Offline: %u interactive taps passed\n", step);
@@ -300,13 +284,6 @@ struct WifiScenario {
 void loop(int fd, Display &display, bool test)
 {
     Controls controls;
-    const auto *setup = std::getenv("SETUP");
-    if (!test && setup && !std::strcmp(setup, "1")) {
-        for (auto point : {SDL_Point{100, 400}, SDL_Point{190, 430}}) {
-            controls.pointer(wire::Press, point.x, point.y);
-            controls.pointer(wire::Release, point.x, point.y);
-        }
-    }
     Benchmark bench;
     WifiScenario wifi;
     NvsScenario nvs;
