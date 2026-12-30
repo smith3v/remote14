@@ -1,10 +1,16 @@
 #include "scan.hpp"
+#include "nvs_store.hpp"
+#include "esp_efuse.h"
+#include "nvs_sec_provider.h"
+#include "mbedtls/platform_util.h"
+#include <cstring>
 #include "esp_event.h"
 #include "esp_log.h"
 #include "esp_heap_caps.h"
 #include "esp_netif.h"
 #include "esp_wifi.h"
 #include "freertos/FreeRTOS.h"
+#include "freertos/event_groups.h"
 #include "freertos/task.h"
 #include <atomic>
 
@@ -29,6 +35,18 @@ const char *security(wifi_auth_mode_t mode)
     }
 }
 
+std::optional<Security> supported(wifi_auth_mode_t mode)
+{
+    switch (mode) {
+    case WIFI_AUTH_OPEN: return Security::Open;
+    case WIFI_AUTH_WPA2_PSK:
+    case WIFI_AUTH_WPA_WPA2_PSK:
+    case WIFI_AUTH_WPA2_WPA3_PSK: return Security::Wpa2;
+    case WIFI_AUTH_WPA3_PSK: return Security::Wpa3;
+    default: return {};
+    }
+}
+
 esp_err_t scan()
 {
     wifi_scan_config_t config{};
@@ -44,52 +62,216 @@ esp_err_t scan()
         wifi_ap_record_t ap{};
         err = esp_wifi_scan_get_ap_record(&ap);
         if (err == ESP_OK)
-            results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary);
+            results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, supported(ap.authmode));
     }
     esp_wifi_clear_ap_list();
     return err;
 }
 
-esp_err_t run()
-{
-    // Keep the process-wide event loop and TCP/IP stack across scans.
-    static bool net = false, events = false;
-    if (!net) net = esp_netif_init() == ESP_OK;
-    if (!net) return ESP_FAIL;
-    if (!events) events = esp_event_loop_create_default() == ESP_OK;
-    if (!events) return ESP_FAIL;
+NvsStore store;
+Profiles profiles(store);
 
+bool open_profiles()
+{
+    // Provisioning is a separate, owner-authorized operation. Never generate keys here.
+    if (esp_efuse_get_key_purpose(EFUSE_BLK_KEY4) != ESP_EFUSE_KEY_PURPOSE_HMAC_UP ||
+        !esp_efuse_get_key_dis_read(EFUSE_BLK_KEY4) ||
+        !esp_efuse_get_key_dis_write(EFUSE_BLK_KEY4)) return false;
+    nvs_sec_config_hmac_t config{HMAC_KEY4};
+    nvs_sec_scheme_t *scheme = nullptr;
+    if (nvs_sec_provider_register_hmac(&config, &scheme) != ESP_OK) return false;
+    nvs_sec_cfg_t keys{};
+    bool ok = nvs_flash_read_security_cfg_v2(scheme, &keys) == ESP_OK && store.open(keys);
+    mbedtls_platform_zeroize(&keys, sizeof(keys));
+    return ok && profiles.load();
+}
+
+void publish_profiles()
+{
+    results.saved_count = 0;
+    for (Slot slot = 0; slot < saved_limit; ++slot) {
+        auto *p = profiles.get(slot);
+        if (!p) continue;
+        auto &row = results.saved[results.saved_count++];
+        row = {};
+        row.identify(p->ssid);
+        row.mode = p->security;
+        row.security = p->security == Security::Open ? "Open" :
+                       p->security == Security::Wpa3 ? "WPA3" : "WPA2";
+        row.slot = slot;
+    }
+}
+
+constexpr EventBits_t got_ip = 1, lost = 2;
+EventGroupHandle_t events;
+esp_netif_t *station;
+bool initialized = false, running = false;
+std::string active_ssid;
+
+void on_event(void *, esp_event_base_t base, int32_t id, void *)
+{
+    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
+        xEventGroupSetBits(events, got_ip);
+    } else {
+        xEventGroupClearBits(events, got_ip);
+        xEventGroupSetBits(events, lost);
+    }
+}
+
+bool connected()
+{
+    return events && (xEventGroupGetBits(events) & got_ip);
+}
+
+bool setup()
+{
+    // The application owns the only station and never enables Wi-Fi by default.
+    esp_log_level_set("wifi", ESP_LOG_NONE);
+    if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK) return false;
+    events = xEventGroupCreate();
+    if (!events) return false;
+    station = esp_netif_create_default_wifi_sta();
+    return station &&
+        esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_event, nullptr) == ESP_OK &&
+        esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, nullptr) == ESP_OK &&
+        esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, on_event, nullptr) == ESP_OK;
+}
+
+void stop()
+{
+    if (!initialized) return;
+    if (running && esp_wifi_stop() != ESP_OK) results.shutdown_failed = true;
+    if (esp_wifi_deinit() != ESP_OK) results.shutdown_failed = true;
+    initialized = running = false;
+    active_ssid.clear();
+    xEventGroupClearBits(events, got_ip);
+}
+
+bool radio()
+{
+    if (running) return true;
     wifi_init_config_t config = WIFI_INIT_CONFIG_DEFAULT();
     config.nvs_enable = 0;
-    auto err = esp_wifi_init(&config);
-    if (err != ESP_OK) return err;
-    err = esp_wifi_set_storage(WIFI_STORAGE_RAM);
-    if (err == ESP_OK) err = esp_wifi_set_mode(WIFI_MODE_STA);
-    if (err == ESP_OK) err = esp_wifi_start();
-    if (err == ESP_OK) {
-        err = scan();
-        if (esp_wifi_stop() != ESP_OK) results.shutdown_failed = true;
+    initialized = esp_wifi_init(&config) == ESP_OK;
+    running = initialized && esp_wifi_set_storage(WIFI_STORAGE_RAM) == ESP_OK &&
+              esp_wifi_set_mode(WIFI_MODE_STA) == ESP_OK && esp_wifi_start() == ESP_OK;
+    return running;
+}
+
+Status join(const Profile &p, std::string_view password)
+{
+    if (!valid_credentials(p, password)) return Status::Failed;
+    stop();
+    if (results.shutdown_failed || !radio()) return Status::Failed;
+    wifi_config_t config{};
+    auto &sta = config.sta;
+    memcpy(sta.ssid, p.ssid.data(), p.ssid.size());
+    if (!password.empty()) memcpy(sta.password, password.data(), password.size());
+    sta.threshold.authmode = p.security == Security::Open ? WIFI_AUTH_OPEN :
+                             p.security == Security::Wpa3 ? WIFI_AUTH_WPA3_PSK : WIFI_AUTH_WPA2_PSK;
+    sta.pmf_cfg.capable = true;
+    sta.pmf_cfg.required = p.security == Security::Wpa3;
+    sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
+    auto err = esp_wifi_set_config(WIFI_IF_STA, &config);
+    mbedtls_platform_zeroize(&config, sizeof(config));
+    xEventGroupClearBits(events, got_ip | lost);
+    if (err != ESP_OK || esp_wifi_connect() != ESP_OK) return Status::Failed;
+    auto bits = xEventGroupWaitBits(events, got_ip | lost, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
+    if (!(bits & got_ip)) return bits & lost ? Status::Failed : Status::Timeout;
+    wifi_ap_record_t ap{};
+    if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK ||
+        p.ssid != reinterpret_cast<const char *>(ap.ssid)) return Status::Failed;
+    active_ssid = p.ssid;
+    return Status::Connected;
+}
+
+struct Request {
+    Job job;
+    unsigned index;
+    char password[65];
+};
+Request request{};
+
+Status execute()
+{
+    static const bool available = setup();
+    if (!available) return Status::Failed;
+    const auto job = request.job;
+    const unsigned i = request.index;
+    if (job == Job::Scan) {
+        static const bool storage = open_profiles();
+        results.storage = storage;
+        results.count = 0;
+        results.rows = {};
+        results.failed = !radio() || scan() != ESP_OK;
+        return Status::None;
     }
-    if (esp_wifi_deinit() != ESP_OK) results.shutdown_failed = true;
-    return err;
+    if (job == Job::Disconnect) {
+        stop();
+        return Status::Disconnected;
+    }
+    if (job == Job::Forget || job == Job::Connect) {
+        if (i >= results.saved_count) return Status::Storage;
+        const auto slot = results.saved[i].slot;
+        const auto *p = profiles.get(slot);
+        if (!p) return Status::Storage;
+        if (job == Job::Forget) {
+            const bool current = active_ssid == p->ssid;
+            if (!profiles.forget(slot)) return Status::Storage;
+            if (current) stop();
+            return Status::Forgotten;
+        }
+        std::string key;
+        if (!store.read_key(slot, key)) return Status::Storage;
+        auto status = join(*p, key);
+        mbedtls_platform_zeroize(key.data(), key.size());
+        return status;
+    }
+    if (i >= results.count || !results.rows[i].mode) return Status::Failed;
+    auto &row = results.rows[i];
+    Profile p{row.ssid, *row.mode, false, 1, true};
+    bool replacing = false;
+    for (Slot slot = 0; slot < saved_limit; ++slot) {
+        auto *old = profiles.get(slot);
+        if (!old || old->ssid != p.ssid) continue;
+        if (int(old->security) > int(p.security)) return Status::Downgrade;
+        p.priority = old->priority;
+        p.automatic = old->automatic;
+        replacing = true;
+    }
+    if (job == Job::Remember) {
+        if (!results.storage) return Status::Storage;
+        if (!replacing && results.saved_count == saved_limit) return Status::Full;
+    }
+    auto status = join(p, request.password);
+    if (status != Status::Connected || job == Job::Once) return status;
+    // Do not change the stored password until the station has received an IP.
+    return profiles.put(p, request.password, false, p.security == Security::Open) == Result::Ok
+        ? Status::Saved : Status::NotSaved;
 }
 
 void worker(void *)
 {
-    results = {};
-    auto err = run();
-    results.failed = err != ESP_OK;
-    ESP_LOGI(tag, "result=%s rows=%u shutdown=%s worker_stack_min_free=%u",
-             esp_err_to_name(err), results.count, results.shutdown_failed ? "failed" : "ok",
+    results.status = execute();
+    mbedtls_platform_zeroize(&request, sizeof(request));
+    if (!connected() || (results.status == Status::Failed && active_ssid.empty())) stop();
+    publish_profiles();
+    ESP_LOGI(tag, "result=%u rows=%u storage=%u linked=%u worker_stack_min_free=%u",
+             unsigned(results.status), results.count, unsigned(results.storage), unsigned(connected()),
              unsigned(uxTaskGetStackHighWaterMark(nullptr)));
     ready.store(true, std::memory_order_release);
     vTaskDelete(nullptr);
 }
 
-bool start()
+bool start(Job job, unsigned index, std::string_view password)
 {
+    if (password.size() > 64) return false;
     ready.store(false, std::memory_order_relaxed);
-    return xTaskCreate(worker, "wifi_scan", 6144, nullptr, 1, nullptr) == pdPASS;
+    request = {job, index, {}};
+    if (!password.empty()) memcpy(request.password, password.data(), password.size());
+    if (xTaskCreate(worker, "wifi_work", 8192, nullptr, 1, nullptr) == pdPASS) return true;
+    mbedtls_platform_zeroize(&request, sizeof(request));
+    return false;
 }
 
 const ScanResults *poll()
@@ -98,5 +280,5 @@ const ScanResults *poll()
 }
 }
 
-extern const Scanner device_scanner{start, poll};
+extern const Scanner device_scanner{start, poll, connected};
 }

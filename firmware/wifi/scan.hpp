@@ -1,38 +1,54 @@
 #pragma once
 
-#include <array>
+#include "profiles.hpp"
 
 namespace remote14::wifi {
-// Display-only data. Never use a sanitized name as a connection identifier.
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect };
+enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
+                    Storage, Full, Downgrade, NotSaved };
+
 struct ScanResults {
     struct Row {
         char name[33]{};
-        const char *security;
-        int rssi;
-        unsigned channel;
+        char ssid[33]{};
+        const char *security = "";
+        int rssi = 0;
+        unsigned channel = 0;
+        std::optional<Security> mode;
+        Slot slot = temporary;
+        void identify(std::string_view raw) {
+            for (unsigned i = 0; i < raw.size() && i < 32; ++i) {
+                ssid[i] = raw[i];
+                name[i] = raw[i] >= 32 && raw[i] <= 126 ? raw[i] : '?';
+            }
+        }
     };
     std::array<Row, 16> rows{};
-    unsigned count = 0;
+    std::array<Row, saved_limit> saved{};
+    unsigned count = 0, saved_count = 0;
     bool failed = false;
     bool shutdown_failed = false;
+    bool storage = false;
+    Status status = Status::None;
 
-    void add(const unsigned char *ssid, const char *security, int rssi, unsigned channel)
+    void add(const unsigned char *ssid, const char *security, int rssi, unsigned channel,
+             std::optional<Security> mode = {})
     {
         if (count == rows.size() || !ssid[0]) return;
         auto &row = rows[count++];
-        for (unsigned i = 0; i < 32 && ssid[i]; ++i) {
-            const auto c = ssid[i];
-            row.name[i] = c >= 32 && c <= 126 ? char(c) : '?';
-        }
+        row.identify(reinterpret_cast<const char *>(ssid));
         row.security = security;
         row.rssi = rssi;
         row.channel = channel;
+        row.mode = mode;
     }
 };
 
-// One outstanding scan. A completed snapshot stays valid until the next start.
+// One outstanding job. The worker copies the key before start returns.
+// A completed snapshot stays valid until the next start.
 struct Scanner {
-    bool (*start)();
+    bool (*start)(Job, unsigned, std::string_view);
     const ScanResults *(*poll)();
+    bool (*connected)();
 };
 }

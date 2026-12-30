@@ -27,6 +27,7 @@ public:
     explicit View(const wifi::Scanner *scanner = nullptr) : scanner_(scanner) {}
     void start();
     bool poll_scan();
+    bool in_settings() const { return scan_open_; }
 #ifdef REMOTE14_WIFI_DEMO
     void bind_settings(Rect bounds, lv_obj_t *object) {
         bind(bounds, object, {}, "Wi-Fi", true);
@@ -44,7 +45,16 @@ public:
 private:
     void draw();
     void draw_scan();
-    void scan_tap(int x, int y);
+    bool scan_tap(int x, int y);
+    void submit(wifi::Job job);
+    void clear_key();
+    void show_length();
+    enum class Screen { Nearby, Saved, Password, Profile, Forget, Result };
+    Screen screen_ = Screen::Nearby;
+    unsigned selected_ = 0, layout_ = 0, length_ = 0;
+    char password_[65]{};
+    lv_obj_t *length_label_ = nullptr;
+    wifi::Job job_ = wifi::Job::Scan;
     const wifi::Scanner *scanner_;
     const wifi::ScanResults *results_ = nullptr;
     bool scan_open_ = false, scanning_ = false;
@@ -65,10 +75,10 @@ private:
     };
     void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false);
     void control(Rect bounds, const char *text, Action action, unsigned color);
-#ifdef REMOTE14_WIFI_DEMO
-    std::array<Target, 8> targets_{}; // Four network rows and four footer buttons.
+#if defined(ESP_PLATFORM) && !defined(REMOTE14_DEVICE_SCAN)
+    std::array<Target, 8> targets_{};
 #else
-    std::array<Target, 7> targets_{}; // Two scores, two corrections and three footer buttons.
+    std::array<Target, 48> targets_{}; // Keyboard, modifiers and actions.
 #endif
     unsigned target_count_ = 0;
     Target *pressed_ = nullptr;

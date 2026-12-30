@@ -6,7 +6,7 @@ endif()
 
 idf_component_register(
     SRCS "${adapter}" "../../main/main.cpp" "../../main/memory.cpp"
-         "../../ui/view.cpp" "../../core/offline.cpp"
+         "../../ui/view.cpp" "../../ui/wifi_view.cpp" "../../core/offline.cpp"
     PRIV_INCLUDE_DIRS "../../wifi" "../../main" "../../ui" "../../core"
     PRIV_REQUIRES lvgl esp_timer nvs_flash mbedtls)
 

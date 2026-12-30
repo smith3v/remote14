@@ -32,7 +32,7 @@ extern "C" void app_main()
         return;
     }
 #ifdef REMOTE14_DEVICE_SCAN
-    View view(&wifi::device_scanner);
+    static View view(&wifi::device_scanner);
 #else
     View view;
 #endif
@@ -48,7 +48,7 @@ extern "C" void app_main()
         auto before = view.snapshot();
         read_controls(view, now);
 #ifdef REMOTE14_DEVICE_SCAN
-        if (view.poll_scan()) sample_memory("scan_done");
+        if (view.poll_scan()) sample_memory("wifi_done");
 #endif
         if (now - power_at >= 2000) {
             read_power(view);
