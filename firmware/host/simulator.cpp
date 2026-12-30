@@ -163,6 +163,63 @@ void check_score_layout()
     }
 }
 
+void scan_scenario()
+{
+    static wifi::ScanResults results;
+    static bool ready = false, start_ok = true;
+    static unsigned starts = 0;
+    const wifi::Scanner scanner{
+        [] { ++starts; return start_ok; },
+        []() -> const wifi::ScanResults * { return ready ? &results : nullptr; }
+    };
+    View device(&scanner);
+    device.start();
+    auto *root = lv_screen_active();
+    auto tap = [&](int x, int y) {
+        device.press(x, y);
+        device.release(x, y);
+        render();
+    };
+    require(!starts, "Unexpected scan on boot");
+    tap(100, 400);
+    require(starts == 1 && count_labels(root, "Scanning..."), "Scan did not start");
+    tap(90, 425);
+    tap(100, 400);
+    require(starts == 1 && !device.poll_scan(), "Duplicate scan");
+    const unsigned char hidden[] = {0};
+    const unsigned char first[] = "Court";
+    const unsigned char unsafe[] = {'A', 10, 255, 0};
+    results.add(hidden, "Open", -70, 1);
+    results.add(first, "WPA2", -48, 6);
+    for (unsigned i = 0; i < 20; ++i) results.add(unsafe, "Other", -55, 11);
+    ready = true;
+    require(results.count == 16 && device.poll_scan(), "Scan result bound");
+    render();
+    require(count_labels(root, "Court") && count_labels(root, "WPA2    Ch 6    -48 dBm"),
+            "Missing scan result");
+    tap(230, 425);
+    require(!count_labels(root, "Court") && count_labels(root, "A??") == 4, "Scan page");
+    for (int i = 0; i < 3; ++i) tap(230, 425);
+    require(count_labels(root, "Court"), "Scan wrap");
+    start_ok = false;
+    tap(390, 425);
+    require(count_labels(root, "Scan failed"), "Missing worker failure");
+    start_ok = true;
+    tap(390, 425);
+    results = {};
+    require(device.poll_scan() && count_labels(root, "No networks found"), "Empty scan");
+    tap(390, 425);
+    results.failed = true;
+    require(device.poll_scan() && count_labels(root, "Scan failed"), "Driver failure");
+    tap(390, 425);
+    tap(90, 425);
+    tap(100, 180);
+    device.press(120, 150);
+    require(device.poll_scan(), "Missing background completion");
+    device.release(120, 150);
+    require(device.snapshot().home == 1, "Late scan interrupted scoring");
+}
+
 void smoke()
 {
     render();
@@ -381,6 +438,7 @@ int main(int argc, char **argv)
     require(display, "LVGL display");
     lv_display_set_buffers(display, pixels, nullptr, sizeof pixels, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
+    if (test) scan_scenario();
     view.start();
     view.power(Power::Usb);
     if (test) {

@@ -1,6 +1,7 @@
 #pragma once
 
 #include "offline.hpp"
+#include "../wifi/scan.hpp"
 #include <array>
 #include <lvgl.h>
 
@@ -23,7 +24,9 @@ struct TapEvent {
 // Owned by the display loop. Adapters deliver logical coordinates in pixels.
 class View {
 public:
+    explicit View(const wifi::Scanner *scanner = nullptr) : scanner_(scanner) {}
     void start();
+    bool poll_scan();
 #ifdef REMOTE14_WIFI_DEMO
     void bind_settings(Rect bounds, lv_obj_t *object) {
         bind(bounds, object, {}, "Wi-Fi", true);
@@ -40,6 +43,12 @@ public:
 
 private:
     void draw();
+    void draw_scan();
+    void scan_tap(int x, int y);
+    const wifi::Scanner *scanner_;
+    const wifi::ScanResults *results_ = nullptr;
+    bool scan_open_ = false, scanning_ = false;
+    unsigned offset_ = 0;
     struct ScoreControls {
         lv_obj_t *total;
         lv_obj_t *hint;

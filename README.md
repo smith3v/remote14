@@ -3,8 +3,8 @@
 Remote14 is a dedicated handheld volleyball scoring remote for the
 [Waveshare ESP32-C6-Touch-AMOLED-2.16](https://docs.waveshare.com/ESP32-C6-Touch-AMOLED-2.16).
 Run `make help` for build commands or see the [firmware guide](firmware/README.md).
-The current firmware supports Offline scoring. Online and Settings are
-visible in the menu but unavailable.
+The handheld supports Offline scoring and on-demand 2.4 GHz scans in
+Settings. Online scoring is still unavailable.
 
 ## Choose a mode
 
