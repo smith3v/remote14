@@ -306,6 +306,10 @@ with `-DREMOTE14_SIM=OFF` for the standalone native tests.
 
 ## USB memory measurements
 
+The [optional hardware self-test](selftest/README.md) automates the Offline
+workload below and collects three USB starts. Its separate image has extra
+instrumentation. Check physical controls and final margins on the normal build.
+
 Run `make build` to reproduce the CI size report. The linker accounts for
 code in RAM, initialized data and BSS together in DIRAM. Its usable region
 can be smaller than 512 KiB due to cache and system reservations. The

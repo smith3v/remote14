@@ -3,6 +3,9 @@
 #include "driver/spi_master.h"
 #include "esp_check.h"
 #include "esp_lcd_panel_io.h"
+#ifdef REMOTE14_SELFTEST
+#include "../selftest/device.hpp"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -10,6 +13,9 @@ namespace remote14 {
 namespace {
 constexpr char tag[] = "CO5300";
 esp_lcd_panel_io_handle_t io;
+#ifdef REMOTE14_SELFTEST
+unsigned strips;
+#endif
 
 esp_err_t command(int reg, const void *data = nullptr, size_t len = 0)
 {
@@ -37,6 +43,9 @@ void align_area(lv_event_t *event)
 
 void flush(lv_display_t *, const lv_area_t *area, uint8_t *pixels)
 {
+#ifdef REMOTE14_SELFTEST
+    ++strips;
+#endif
     // Do not recycle a DMA strip until the final SPI transaction completes.
     size_t count = lv_area_get_size(area);
     lv_draw_sw_rgb565_swap(pixels, count);
@@ -50,6 +59,16 @@ bool sent(esp_lcd_panel_io_handle_t, esp_lcd_panel_io_event_data_t *, void *cont
     return false;
 }
 }
+
+#ifdef REMOTE14_SELFTEST
+unsigned selftest::finish_display()
+{
+    // ESP-IDF 5.4.2 SPI IO drains all queued transfers before a parameter
+    // transaction. A negative command with no payload sends nothing.
+    ESP_ERROR_CHECK(esp_lcd_panel_io_tx_param(io, -1, nullptr, 0));
+    return strips;
+}
+#endif
 
 esp_err_t configure_panel_io(lv_display_t *display)
 {

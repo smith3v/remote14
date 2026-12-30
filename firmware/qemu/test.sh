@@ -13,6 +13,7 @@ DYLD_LIBRARY_PATH="$tools/lib" "$emulator" -machine help | grep -E '^esp32c6[[:s
 out="$PWD/build/qemu"
 mode=${2:-smoke}
 if [[ "$mode" == interactive ]]; then out="$out-ui"; fi
+if [[ "$mode" == selftest ]]; then out="$out-selftest"; fi
 mkdir -p "$out"
 # Share the device settings except for the UART console and relative CSV path.
 sed -e 's/CONFIG_ESP_CONSOLE_USB_SERIAL_JTAG=y/CONFIG_ESP_CONSOLE_UART_DEFAULT=y/' \
@@ -34,5 +35,8 @@ if [[ "$mode" == interactive ]]; then
     cmake --build build/sim --target qemu_window --parallel
     python qemu/interactive.py "$tools" "$out" "$PWD/build/sim/qemu_window"
 else
-    python qemu/run.py "$tools" "$out"
+    python qemu/run.py "$tools" "$out" "$mode"
+    if [[ "$mode" == selftest ]]; then
+        python -I selftest/collect.py --emulated-log "$out/uart.log"
+    fi
 fi

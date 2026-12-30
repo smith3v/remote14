@@ -7,6 +7,9 @@
 #include "driver/gpio.h"
 #include "driver/i2c_master.h"
 #include "esp_check.h"
+#ifdef REMOTE14_SELFTEST
+#include "../selftest/device.hpp"
+#endif
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 
@@ -129,9 +132,15 @@ void read_power(View &view)
     uint8_t status, flags, percent;
     if (read_axp(0, status) == ESP_OK && read_axp(1, flags) == ESP_OK) {
         if ((status & 32) && !(flags & 8) && !(status & 8)) return view.power(Power::Usb);
+#ifdef REMOTE14_SELFTEST
+        selftest::stop("usb-only-required");
+#endif
         if ((status & 8) && read_axp(0xa4, percent) == ESP_OK && percent <= 100)
             return view.power(Power::Battery, percent);
     }
+#ifdef REMOTE14_SELFTEST
+    selftest::stop("power-status");
+#endif
     view.power(Power::Unknown);
 }
 
@@ -141,6 +150,10 @@ void read_controls(View &view, uint32_t now)
     static Touch touch;
     bool key_up = undo.released(!gpio_get_level(key), now, UINT32_MAX);
     bool power_up = lock.released(gpio_get_level(pwr), now, 800);
+#ifdef REMOTE14_SELFTEST
+    // Exercise the real bus and switches, but never mix their input with scripted taps.
+    if (key_up || power_up) selftest::stop("physical-button");
+#else
     if (key_up || power_up) {
         touch.cancel();
         [[maybe_unused]] const auto interrupted = view.cancel();
@@ -150,6 +163,7 @@ void read_controls(View &view, uint32_t now)
 #endif
         view.button(power_up ? Button::Power : Button::Key);
     }
+#endif
     const uint8_t reg[] = {0xd0, 0};
     uint8_t frame[10];
     const auto err = i2c_master_transmit_receive(cst, reg, sizeof(reg), frame, sizeof(frame), 30);
@@ -160,6 +174,10 @@ void read_controls(View &view, uint32_t now)
     if (trace.sample(now, report, err, motion, touch))
         ESP_LOGI("CST9220", "%s %s", esp_err_to_name(err), trace.line);
 #endif
+#ifdef REMOTE14_SELFTEST
+    if (err != ESP_OK) selftest::stop("touch-i2c");
+    if (motion != Motion::None) selftest::stop("touch-report");
+#else
     [[maybe_unused]] TapEvent event;
     switch (motion) {
     case Motion::Press: event = view.press(touch.x, touch.y); break;
@@ -176,6 +194,7 @@ void read_controls(View &view, uint32_t now)
                  event.target, motion == Motion::Cancel ? -1 : touch.x,
                  motion == Motion::Cancel ? -1 : touch.y, s.home, s.away);
     }
+#endif
 #endif
 }
 }

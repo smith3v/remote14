@@ -13,12 +13,29 @@ if [[ $(uname -sm) == "Linux x86_64" ]]; then
     tar -xzf "$archive" -C build/tools "$package/bin/node" "$package/LICENSE"
     export PATH="$PWD/build/tools/$package/bin:$PATH"
 fi
-idf.py -B build/c6 set-target esp32c6
-idf.py -B build/c6 -DREMOTE14_TOUCH_TRACE="${TOUCH_TRACE:-0}" build
-idf.py -B build/c6 size | tee build/c6/size.txt
-python -m esp_idf_size.ng --format json2 build/c6/remote14.map > build/c6/size.json
-python check_build.py | tee -a build/c6/size.txt
-if [[ -n "${REMOTE14_COMMIT:-}" ]]; then
+out=build/c6
+mode=OFF
+if [[ ${1:-} == selftest ]]; then
+    out=build/selftest-c6
+    mode=ON
+    export REMOTE14_COMMIT="${REMOTE14_COMMIT:-$(git rev-parse HEAD)}"
+    mkdir -p "$out"
+    # Separate cache and SDK configuration from the normal flash target.
+    idf.py -B "$out" -DIDF_TARGET=esp32c6 -DSDKCONFIG="$PWD/$out/sdkconfig" \
+        -DREMOTE14_SELFTEST=ON reconfigure build
+else
+    idf.py -B "$out" set-target esp32c6
+    idf.py -B "$out" -DREMOTE14_SELFTEST=OFF -DREMOTE14_TOUCH_TRACE="${TOUCH_TRACE:-0}" build
+fi
+idf.py -B "$out" size | tee "$out/size.txt"
+python -m esp_idf_size.ng --format json2 "$out/remote14.map" > "$out/size.json"
+python check_build.py "$out" | tee -a "$out/size.txt"
+if [[ $mode == ON ]]; then
+    grep -aq 'R14ST BEGIN' "$out/remote14.bin"
+elif grep -aq 'R14ST' "$out/remote14.bin"; then
+    echo "Unexpected self-test code in production image" >&2
+    exit 1
+elif [[ -n "${REMOTE14_COMMIT:-}" ]]; then
     python bundle.py package "$REMOTE14_COMMIT"
     python -B test_bundle.py
     python -B test_backup.py
