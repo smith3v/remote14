@@ -8,6 +8,10 @@ bool valid_credentials(const Profile &p, std::string_view key)
     switch (p.security) {
     case Security::Open: return key.empty();
     case Security::Wpa2:
+        // A 64-byte WPA2 key must encode a raw PSK in hexadecimal.
+        if (key.size() == 64)
+            return key.find_first_not_of("0123456789abcdefABCDEF") == std::string_view::npos;
+        return key.size() >= 8;
     case Security::Wpa3: return !key.empty();
     }
     return false;

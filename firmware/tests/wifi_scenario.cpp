@@ -67,6 +67,13 @@ bool wifi_scenario()
         CHECK(p.put({"Phone", S::Wpa2}, key, false) == R::Downgrade);
         CHECK(p.put({"", S::Wpa2}, key, false) == R::Invalid);
         CHECK(p.put(venue, "", false) == R::Invalid);
+        CHECK(p.put(venue, "x", false) == R::Invalid);
+        CHECK(p.put(venue, "1234567", true) == R::Invalid);
+        CHECK(p.put(venue, std::string(64, 'z'), false) == R::Invalid);
+        CHECK(store.keys[0] == key && !p.get(temporary));
+        CHECK(valid_credentials(venue, "12345678"));
+        CHECK(valid_credentials(venue, std::string(63, 'z')));
+        CHECK(valid_credentials(venue, std::string(64, 'A')));
         // Unknown mode codes must never replace a readable record, even if
         // narrowing the code to a byte would produce a known mode.
         for (int code : {3, 256, 257}) {
