@@ -160,6 +160,12 @@ Result Profiles::append(Profile p, std::string_view key, bool approve_open)
 {
     const auto list = order();
     if (list.count == saved_limit) return Result::Full;
+    // Remember approves this join. Only Preferences can enable future
+    // automatic connections for a newly saved open network.
+    if (p.security == Security::Open) {
+        p.automatic = false;
+        return put(p, key, false, approve_open);
+    }
     const auto priority = insertion_key(temporary, list.automatic + 1);
     if (!priority) return Result::StorageError;
     p.priority = *priority;

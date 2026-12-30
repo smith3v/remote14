@@ -24,7 +24,10 @@ Tap **Next** to confirm an open join or enter a password.
 Select a WPA2 or WPA3 personal network. Enter 8–63 printable ASCII characters
 on the handheld. Shift toggles case, #+= opens symbols, and More on the symbol
 keyboard toggles the remaining symbols. Only the length is shown. Open networks
-require explicit confirmation. Enterprise and other unsupported modes are
+require explicit confirmation. New and legacy open profiles start in Manual.
+To allow automatic joins, open Preferences, select **Auto-connect to open
+Wi-Fi → On** and save. Versions without this approval marker clear it when
+rewriting an open profile. Enterprise and other unsupported modes are
 display-only. The driver receives the original SSID bytes.
 
 - **Use once** keeps the key in RAM. It does not update a saved profile.

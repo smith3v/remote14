@@ -1,5 +1,6 @@
 #include "auto_join.hpp"
 #include "station.hpp"
+#include "profile_record.hpp"
 #include <cstdio>
 
 using namespace remote14::wifi;
@@ -127,6 +128,17 @@ static bool order_scenario(FakeStore &store)
     using S = Security;
     Profiles p(store);
     CHECK(p.load());
+    CHECK(!stored_automatic(S::Open, 3, 0)); // Legacy profile
+    CHECK(!stored_automatic(S::Open, 1, open_auto_approval));
+    CHECK(stored_automatic(S::Open, 2, open_auto_approval));
+    CHECK(stored_automatic(S::Wpa2, 2, 'x'));
+    CHECK(p.append({"Public", S::Open}, "", false) == Result::ApprovalRequired);
+    CHECK(p.append({"Public", S::Open}, "", true) == Result::Ok);
+    const Signal open{"Public", S::Open, -40};
+    CHECK(p.load() && p.order().automatic == 0 && !p.next(&open, 1, 0));
+    CHECK(p.edit(0, 1, false) && p.load() && p.next(&open, 1, 0) == 0);
+    CHECK(p.edit(0, 0, false) && p.load() && !p.next(&open, 1, 0));
+    CHECK(p.forget(0));
     for (Slot i = 0; i < saved_limit; ++i)
         CHECK(p.put({std::to_string(i), S::Wpa2, true, i == 2 ? 2u : 1u, i != 1},
                     "synthetic" + std::to_string(i), false) == Result::Ok);

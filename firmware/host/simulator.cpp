@@ -243,6 +243,8 @@ void scan_scenario()
     results.saved[1] = results.rows[0];
     results.saved[1].preferences.position = 2;
     results.saved[2] = results.rows[0];
+    results.saved[2].mode = wifi::Security::Open;
+    results.saved[2].security = "Open";
     results.saved[0] = results.rows[0];
     results.active = results.saved[0].slot = 7;
     results.saved[0].preferences.position = 1;
@@ -259,7 +261,7 @@ void scan_scenario()
             "Add network should scan");
     tap(50, 425);
     require(starts == saved_starts + 1 && count_labels(root, "1.") && count_labels(root, "2.") && !count_labels(root, "3.") &&
-            count_labels(root, "WPA2   Manual") && count_labels(root, LV_SYMBOL_PAUSE) == 1,
+            count_labels(root, "Open   Manual") && count_labels(root, LV_SYMBOL_PAUSE) == 1,
             "Missing connection order or manual indicator");
     tap(350, 425);
     tap(50, 425);
@@ -267,7 +269,9 @@ void scan_scenario()
             && starts == saved_starts + 2, "Back during search must return to Saved");
     tap(100, 265);
     tap(220, 170);
-    require(count_labels(root, "Manual only"), "Manual network must remain selectable");
+    require(count_labels(root, "Manual only") && count_labels(root, "Auto-connect to open Wi-Fi"),
+            "Open network must require an explicit Auto preference");
+    check_choice("Off", "On");
     tap(120, 245);
     require(count_labels(root, "3 of 3"), "Manual network should append");
     tap(50, 425);

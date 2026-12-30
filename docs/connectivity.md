@@ -43,8 +43,9 @@ joins available without provisioning. See the [firmware guide](../firmware/READM
 for compatibility and the development board trust boundary.
 
 A typical order is home, a known venue, the operator's phone, then a borrowed
-hotspot. Join an open network only after explicit selection or prior approval
-for automatic use. Never downgrade a protected profile to an open one.
+hotspot. Saving an open network leaves it manual. For unattended joins,
+explicitly select **Auto-connect to open Wi-Fi → On** and save. Treat older
+open profiles as manual until the owner opts in. Never downgrade a protected profile to an open one.
 
 ## Start automatic selection
 

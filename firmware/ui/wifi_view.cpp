@@ -334,7 +334,9 @@ void View::draw_scan()
                 if (prefs.position > 1) button(up, LV_SYMBOL_UP);
                 if (prefs.position < total) button(down, LV_SYMBOL_DOWN);
             } else text("Manual only", 120, muted);
-            text("Auto-connect", 174, muted);
+            if (results_->saved[selected_].mode == wifi::Security::Open)
+                text("Auto-connect to open Wi-Fi", 174, amber);
+            else text("Auto-connect", 174, muted);
             button(auto_on, "On", prefs.position ? mint : slate);
             button(auto_off, "Off", prefs.position ? slate : mint);
             button(remember, "Save", mint);
