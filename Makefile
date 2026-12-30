@@ -1,4 +1,3 @@
-.PHONY: build-selftest flash-selftest test-device test-selftest-qemu
 .PHONY: help setup setup-device test test-sim sim build probe backup flash monitor clean verify-bundle flash-bundle setup-qemu test-qemu sim-qemu
 .NOTPARALLEL:
 
@@ -13,10 +12,6 @@ help:
 	@echo "make sim-qemu      Try the firmware on an emulated ESP32-C6"
 	@echo "make build         Build and check the C6 image"
 	@echo "make build TOUCH_TRACE=1  Build with CST9220 USB diagnostics"
-	@echo "make build-selftest   Build the isolated C6 hardware test image"
-	@echo "make flash-selftest PORT=...  Build and write the test image"
-	@echo "make test-device PORT=...  Collect three USB power cycles"
-	@echo "make test-selftest-qemu  Exercise the accelerated scenario without hardware"
 	@echo "make probe   PORT=...  Identify the chip and flash"
 	@echo "make backup  PORT=...  Read 16 MiB twice and save a verified flash copy"
 	@echo "make flash   PORT=...  Build and flash the C6 image"
@@ -34,7 +29,7 @@ setup-device: setup
 setup-qemu: setup-device
 	@bash firmware/scripts/tools.sh setup-qemu
 
-flash-selftest test-device probe backup flash flash-bundle monitor: check-port
+probe backup flash flash-bundle monitor: check-port
 
 .PHONY: check-port check-bundle
 verify-bundle flash-bundle: check-bundle
@@ -44,8 +39,8 @@ check-bundle:
 check-port:
 	@test "$(origin PORT)" = "command line" && test -n "$$PORT" || { echo "Pass PORT=/dev/cu.usbmodemXXXX on the make command line" >&2; exit 1; }
 
-build-selftest flash-selftest test-device test-selftest-qemu test test-sim test-qemu sim-qemu sim build probe backup flash monitor verify-bundle flash-bundle:
+test test-sim test-qemu sim-qemu sim build probe backup flash monitor verify-bundle flash-bundle:
 	@bash firmware/scripts/tools.sh $@
 
 clean:
-	rm -rf firmware/build/host firmware/build/sim firmware/build/c6 firmware/build/qemu firmware/build/qemu-ui firmware/build/selftest-c6 firmware/build/qemu-selftest
+	rm -rf firmware/build/host firmware/build/sim firmware/build/c6 firmware/build/qemu firmware/build/qemu-ui

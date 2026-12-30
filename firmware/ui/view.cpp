@@ -163,11 +163,7 @@ void View::power(Power source, unsigned percent)
 void View::network(bool available)
 {
     network_ = available;
-#ifdef REMOTE14_SELFTEST
-    lv_label_set_text(wifi_, "SELF-TEST");
-#else
     lv_label_set_text(wifi_, available ? "Wi-Fi available" : "Wi-Fi off");
-#endif
 }
 
 bool View::dispatch(Input input)
