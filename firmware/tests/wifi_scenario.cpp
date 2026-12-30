@@ -70,6 +70,7 @@ static bool setup_scenario()
     auto transient = setup.start(60);
     CHECK(setup.submit(transient, 70, profiles, hidden, key, true) == Result::Ok);
     CHECK(profiles.next(nullptr, 0, 0) == temporary && store.writes == 1);
+    CHECK(profiles.forget(temporary));
     auto open = setup.start(80);
     CHECK(setup.submit(open, 90, profiles, {"Guest", Security::Open}, "", false)
           == Result::ApprovalRequired);
@@ -81,7 +82,23 @@ static bool setup_scenario()
     CHECK(!setup.expire(start + 2 * Setup::idle_ms - 2));
     CHECK(setup.expire(start + 2 * Setup::idle_ms - 1));
     CHECK(!setup.activity(timed, start + 2 * Setup::idle_ms));
-    return store.writes == 1;
+    CHECK(store.writes == 1);
+
+    // Updating the password through setup must keep preferences set on the remote.
+    Profile edited = phone;
+    edited.priority = 5;
+    edited.automatic = false;
+    CHECK(profiles.put(edited, key, false) == Result::Ok);
+    auto update = setup.start(100);
+    Profile form = phone;
+    form.hidden = true;
+    form.priority = 1;
+    CHECK(setup.submit(update, 110, profiles, form, "replacement", false) == Result::Ok);
+    CHECK(profiles.load());
+    const auto *saved = profiles.get(0);
+    CHECK(saved && saved->priority == 5 && !saved->automatic && saved->hidden);
+    CHECK(store.keys[0] == "replacement" && !profiles.next(scan, 1, 0));
+    return true;
 }
 
 bool wifi_scenario()

@@ -38,10 +38,20 @@ public:
     // Only the setup adapter may submit. Do not require a matching scan:
     // the phone serving the form may still need to turn on its hotspot.
     std::optional<Result> submit(Session session, std::uint32_t now, Profiles &profiles,
-                                 const Profile &profile, std::string_view key,
+                                 Profile profile, std::string_view key,
                                  bool once, bool approve_open = false)
     {
         if (!activity(session, now)) return {};
+        // The form edits credentials and visibility, not local connection preferences.
+        if (!once) {
+            for (Slot i = 0; i < saved_limit; ++i) {
+                const auto *saved = profiles.get(i);
+                if (!saved || saved->ssid != profile.ssid) continue;
+                profile.priority = saved->priority;
+                profile.automatic = saved->automatic;
+                break;
+            }
+        }
         auto result = profiles.put(profile, key, once, approve_open);
         if (result == Result::Ok) close();
         return result;
