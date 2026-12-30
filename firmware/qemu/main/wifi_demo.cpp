@@ -135,7 +135,7 @@ Outcome join(Slot slot)
     return profiles.get(slot)->ssid == "Gym" ? Outcome::Portal : Outcome::Healthy;
 }
 
-void connect(std::optional<Slot> manual)
+Outcome connect(std::optional<Slot> manual)
 {
     page = Page::List;
     Failover policy;
@@ -144,18 +144,18 @@ void connect(std::optional<Slot> manual)
     notice = "No eligible networks";
     for (;;) {
         auto attempt = manual ? std::optional<Attempt>{} : policy.poll(profiles, scan, visible, 0);
-        if (!manual && !attempt) return;
+        if (!manual && !attempt) return Outcome::LinkLost;
         const Slot slot = manual ? *manual : attempt->slot;
         const auto result = join(slot);
         if (result == Outcome::Healthy) {
             link = slot;
             notice = portal ? "Gym needs login - switched network" : "Simulated networks";
-            return;
+            return result;
         }
         portal |= result == Outcome::Portal;
         notice = portal ? "Gym - login required" :
                  result == Outcome::LinkLost ? "Waiting for hotspot" : "Check password";
-        if (manual) return;
+        if (manual) return result;
         policy.report(*attempt, result);
     }
 }
@@ -443,10 +443,12 @@ const char *submit(const SetupRequest &r)
     for (unsigned i = 0; i < count; ++i) {
         if (networks[i].ssid != p.ssid) continue;
         offset = (i / 4) * 4;
-        connect(find(i));
-        if (i >= visible) return "waiting";
-        if (link) return "connected";
-        return p.ssid == "Gym" ? "portal" : "rejected";
+        switch (connect(find(i))) {
+        case Outcome::Healthy: return "connected";
+        case Outcome::LinkLost: return "waiting";
+        case Outcome::Portal: return "portal";
+        default: return "rejected";
+        }
     }
     return "storage";
 }

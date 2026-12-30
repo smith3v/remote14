@@ -87,6 +87,12 @@ def exercise(display, origin, phase):
         tap(190, 430)
         request("/setup", 409, form, token)
         token = request("/session", 200)["token"]
+        for password, expected in (("wrong-test-key", "rejected"), ("synthetic", "portal")):
+            gym = dict(form, ssid="Gym", password=password, hidden=False, once=True)
+            assert request("/setup", 200, gym, token)["result"] == expected
+            receive()
+            tap(190, 430)
+            token = request("/session", 200)["token"]
         assert request("/setup", 200, form, token)["result"] == "waiting"
         receive()
         assert label(0) == saved
