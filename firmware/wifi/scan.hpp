@@ -8,8 +8,7 @@ enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Tim
                     Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting };
 
 struct Preferences {
-    unsigned priority = 1;
-    bool automatic = true;
+    unsigned position = 0; // 1-based, zero means manual
     bool hidden = false;
 };
 
@@ -39,12 +38,16 @@ struct ScanResults {
     };
     std::array<Row, 16> rows{};
     std::array<Row, saved_limit> saved{};
-    unsigned count = 0, saved_count = 0;
+    unsigned count = 0, saved_count = 0, automatic_count = 0;
     bool failed = false;
     bool shutdown_failed = false;
     bool storage = false;
     Status status = Status::None;
     Slot attempted = temporary;
+
+    unsigned edit_count(unsigned index) const {
+        return automatic_count + (saved[index].preferences.position == 0);
+    }
 
     void add(const unsigned char *ssid, const char *security, int rssi, unsigned channel,
              std::optional<Security> mode = {})

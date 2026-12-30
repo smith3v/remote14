@@ -42,12 +42,26 @@ protected:
 
 enum class Result { Ok, Invalid, Full, StorageError, ApprovalRequired, Downgrade };
 
+struct SavedOrder {
+    std::array<Slot, saved_limit> slots{};
+    unsigned count = 0, automatic = 0;
+
+    unsigned position(Slot slot) const {
+        for (unsigned i = 0; i < automatic; ++i)
+            if (slots[i] == slot) return i + 1;
+        return 0; // Manual or absent
+    }
+};
+
 class Profiles {
 public:
     explicit Profiles(Store &store) : store_(store) {}
     bool load();
     Result put(const Profile &, std::string_view key, bool once, bool approve_open = false);
     Result remember_temporary(bool approve_open);
+    SavedOrder order() const;
+    bool edit(Slot, unsigned position, bool hidden);
+    Result append(Profile, std::string_view key, bool approve_open);
     bool forget(Slot);
     const Profile *get(Slot) const;
     std::optional<int> signal(Slot, const Signal *, unsigned count) const;
@@ -55,6 +69,8 @@ public:
     bool connect(Slot, bool (*join_ram)(const Profile &, std::string_view)) const;
 
 private:
+    bool rewrite(Slot, const Profile &);
+    std::optional<unsigned> insertion_key(Slot, unsigned position);
     Store &store_;
     std::array<std::optional<Profile>, saved_limit + 1> profiles_{};
     std::string once_key_;

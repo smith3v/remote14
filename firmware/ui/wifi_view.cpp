@@ -11,7 +11,7 @@ constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
 constexpr Rect more{198, 398, 83, 68}, add{286, 398, 74, 68}, rescan{365, 398, 110, 68};
 constexpr Rect start_auto{286, 398, 78, 68};
 constexpr Rect options{28, 146, 424, 66};
-constexpr Rect less{28, 102, 78, 64}, plus{374, 102, 78, 64};
+constexpr Rect up{28, 102, 106, 64}, down{346, 102, 106, 64};
 constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
 constexpr Rect visible{28, 318, 206, 62}, hidden{246, 318, 206, 62};
 constexpr Rect mode(unsigned i) { return {16 + int(i) * 152, 186, 144, 72}; }
@@ -188,9 +188,11 @@ bool View::scan_tap(int x, int y)
         else for (unsigned i = 0; i < 3; ++i)
             if (hit(mode(i))) selection_.security = wifi::Security(i);
     } else if (screen_ == Screen::Edit) {
-        if (hit(less) && prefs.priority > 1) --prefs.priority;
-        if (hit(plus) && prefs.priority < wifi::saved_limit) ++prefs.priority;
-        if (hit(auto_on) || hit(auto_off)) prefs.automatic = hit(auto_on);
+        const unsigned total = results_->edit_count(selected_);
+        if (hit(up) && prefs.position > 1) --prefs.position;
+        if (hit(down) && prefs.position && prefs.position < total) ++prefs.position;
+        if (hit(auto_on) && !prefs.position) prefs.position = total;
+        if (hit(auto_off)) prefs.position = 0;
         if (hit(remember)) submit(Job::Update);
     } else if (screen_ == Screen::Profile) {
         const auto &row = results_->saved[selected_];
@@ -283,13 +285,16 @@ void View::draw_scan()
                 button(mode(i), names[i], selection_.security == wifi::Security(i) ? mint : slate);
             button(remember, "Next", mint);
         } else {
-            text("Higher priority goes first", 64, muted);
-            lv_label_set_text_fmt(text("", 120), "Priority %u", prefs.priority);
-            button(less, "-");
-            button(plus, "+");
+            text("Connection order", 64, muted);
+            if (prefs.position) {
+                const unsigned total = results_->edit_count(selected_);
+                lv_label_set_text_fmt(text("", 120), "%u of %u", prefs.position, total);
+                if (prefs.position > 1) button(up, LV_SYMBOL_UP);
+                if (prefs.position < total) button(down, LV_SYMBOL_DOWN);
+            } else text("Manual only", 120, muted);
             text("Auto-connect", 174, muted);
-            button(auto_on, "On", prefs.automatic ? mint : slate);
-            button(auto_off, "Off", prefs.automatic ? slate : mint);
+            button(auto_on, "On", prefs.position ? mint : slate);
+            button(auto_off, "Off", prefs.position ? slate : mint);
             button(remember, "Save", mint);
         }
         text("Network visibility", 282, muted);
@@ -350,13 +355,8 @@ void View::draw_scan()
     const bool stored = screen_ == Screen::Saved;
     if (!stored) button(add, "Add");
     if (stored && network_) button(saved, "Off", amber);
-    if (stored && !network_ && results_->storage) {
-        for (unsigned i = 0; i < results_->saved_count; ++i) {
-            if (!results_->saved[i].preferences.automatic) continue;
-            button(start_auto, "Auto", mint);
-            break;
-        }
-    }
+    if (stored && !network_ && results_->storage && results_->automatic_count)
+        button(start_auto, "Auto", mint);
     if (stored && !results_->storage) { text("Storage unavailable", 192); return; }
     if (!stored && results_->failed) { text("Scan failed", 192); return; }
     const auto &rows = stored ? results_->saved : results_->rows;
@@ -366,14 +366,25 @@ void View::draw_scan()
     for (unsigned i = offset_; i < count && i < offset_ + 4; ++i) {
         const auto &r = rows[i];
         auto bounds = row(i - offset_);
-        auto *card = tile(bounds, slate);
+        const bool manual = stored && !r.preferences.position;
+        auto *card = tile(bounds, manual ? night : slate);
         if (r.mode) bind(bounds, card, {}, "Network", true);
-        auto *name = label(card, r.name, r.mode ? white : muted, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 16, -12);
+        if (manual) {
+            lv_obj_set_style_border_width(card, 2, 0);
+            lv_obj_set_style_border_color(card, lv_color_hex(muted), 0);
+            lv_obj_set_style_bg_color(card, lv_color_hex(slate), LV_STATE_PRESSED);
+            label(card, LV_SYMBOL_PAUSE, amber, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 19, 0);
+        } else if (stored) {
+            auto *number = label(card, "", mint, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 14, 0);
+            lv_label_set_text_fmt(number, "%u.", r.preferences.position);
+        }
+        const int inset = stored ? 62 : 16;
+        auto *name = label(card, r.name, r.mode ? white : muted, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, inset, -12);
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
-        lv_obj_set_width(name, 410);
-        auto *info = label(card, "", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 16, 17);
-        if (stored) lv_label_set_text_fmt(info, "%s   Priority %u   %s%s", r.security,
-            r.preferences.priority, r.preferences.automatic ? "Auto" : "Manual",
+        lv_obj_set_width(name, 428 - inset);
+        auto *info = label(card, "", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, inset, 17);
+        if (stored) lv_label_set_text_fmt(info, "%s   %s%s", r.security,
+            r.preferences.position ? "Auto" : "Manual",
             r.preferences.hidden ? "   Hidden" : "");
         else lv_label_set_text_fmt(info, "%s    Ch %u    %d dBm%s", r.security, r.channel,
                                    r.rssi, r.mode ? "" : "    Unsupported");

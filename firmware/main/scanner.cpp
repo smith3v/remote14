@@ -96,18 +96,20 @@ bool open_profiles()
 
 void publish_profiles()
 {
-    results.saved_count = 0;
-    for (Slot slot = 0; slot < saved_limit; ++slot) {
-        auto *p = profiles.get(slot);
-        if (!p) continue;
-        auto &row = results.saved[results.saved_count++];
+    const auto list = profiles.order();
+    results.saved_count = list.count;
+    results.automatic_count = list.automatic;
+    for (unsigned i = 0; i < list.count; ++i) {
+        const auto slot = list.slots[i];
+        const auto *p = profiles.get(slot);
+        auto &row = results.saved[i];
         row = {};
         row.identify(p->ssid);
         row.mode = p->security;
         row.security = p->security == Security::Open ? "Open" :
                        p->security == Security::Wpa3 ? "WPA3" : "WPA2";
         row.slot = slot;
-        row.preferences = {p->priority, p->automatic, p->hidden};
+        row.preferences = {list.position(slot), p->hidden};
     }
 }
 
@@ -221,9 +223,10 @@ Status auto_step(bool start)
             ESP_LOGW(tag, "auto scan failed");
             return Status::Waiting;
         }
+        const auto list = profiles.order();
         for (Slot i = 0; i < saved_limit; ++i) {
             if (const auto *p = profiles.get(i))
-                ESP_LOGI(tag, "auto slot=%u priority=%u state=%s", i, p->priority,
+                ESP_LOGI(tag, "auto slot=%u order=%u state=%s", i, list.position(i),
                          auto_join.eligibility(i, *p));
         }
     }
@@ -233,7 +236,7 @@ Status auto_step(bool start)
     const auto *p = profiles.get(*slot);
     std::string key;
     if (!p || !p->automatic || !store.read_key(*slot, key)) return Status::Storage;
-    ESP_LOGI(tag, "auto join slot=%u priority=%u", *slot, p->priority);
+    ESP_LOGI(tag, "auto join slot=%u order=%u", *slot, profiles.order().position(*slot));
     const auto status = join(*p, key, 8000);
     mbedtls_platform_zeroize(key.data(), key.size());
     if (status == Status::Connected) auto_join.addressed();
@@ -281,20 +284,15 @@ Status execute()
             if (current) stop();
             return Status::Forgotten;
         }
+        if (job == Job::Update)
+            return profiles.edit(slot, prefs.position, prefs.hidden) ? Status::Updated : Status::Storage;
         std::string key;
         if (!store.read_key(slot, key)) return Status::Storage;
-        Status status;
-        if (job == Job::Update) {
-            Profile edited{p->ssid, p->security, prefs.hidden, prefs.priority, prefs.automatic};
-            status = profiles.put(edited, key, false, true) == Result::Ok
-                ? Status::Updated : Status::Storage;
-        } else {
-            status = join(*p, key);
-        }
+        const auto status = join(*p, key);
         mbedtls_platform_zeroize(key.data(), key.size());
         return status;
     }
-    Profile p{selection.ssid, selection.security, prefs.hidden, prefs.priority, prefs.automatic};
+    Profile p{selection.ssid, selection.security, prefs.hidden, 0, true};
     bool replacing = false;
     for (Slot slot = 0; slot < saved_limit; ++slot) {
         auto *old = profiles.get(slot);
@@ -311,8 +309,10 @@ Status execute()
     auto status = join(p, request.password);
     if (status != Status::Connected || job == Job::Once) return status;
     // Do not change the stored password until the station has received an IP.
-    return profiles.put(p, request.password, false, p.security == Security::Open) == Result::Ok
-        ? Status::Saved : Status::NotSaved;
+    const bool approved = p.security == Security::Open;
+    const auto saved = replacing ? profiles.put(p, request.password, false, approved)
+                                 : profiles.append(p, request.password, approved);
+    return saved == Result::Ok ? Status::Saved : Status::NotSaved;
 }
 
 void worker(void *)

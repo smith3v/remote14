@@ -233,25 +233,47 @@ void scan_scenario()
     tap(360, 430);
     require(last == wifi::Job::Remember && !std::strcmp(selected.ssid, "Court"), "Missing save request");
     results.status = wifi::Status::Saved;
-    results.saved_count = 1;
+    results.saved_count = 3;
+    results.automatic_count = 2;
+    results.saved[1] = results.rows[0];
+    results.saved[1].preferences.position = 2;
+    results.saved[2] = results.rows[0];
     results.saved[0] = results.rows[0];
     results.saved[0].slot = 7;
+    results.saved[0].preferences.position = 1;
     linked = true;
     require(device.poll_scan() && count_labels(root, "Joined and saved"), "Missing save result");
     tap(150, 425);
+    require(count_labels(root, "1.") && count_labels(root, "2.") && !count_labels(root, "3.") &&
+            count_labels(root, "WPA2   Manual") && count_labels(root, LV_SYMBOL_PAUSE) == 1,
+            "Missing connection order or manual indicator");
+    tap(100, 265);
+    tap(220, 170);
+    require(count_labels(root, "Manual only"), "Manual network must remain selectable");
+    tap(120, 245);
+    require(count_labels(root, "3 of 3"), "Manual network should append");
+    tap(50, 425);
+    tap(50, 425);
     tap(100, 100);
     tap(220, 170);
+    require(count_labels(root, "1 of 2") && !count_labels(root, LV_SYMBOL_UP), "Order start");
     check_choice("On", "Off");
     check_choice("Visible", "Hidden");
     tap(410, 135);
+    require(count_labels(root, "2 of 2") && !count_labels(root, LV_SYMBOL_DOWN), "Order end");
+    tap(70, 135);
+    require(count_labels(root, "1 of 2"), "Move up");
     tap(350, 245);
+    require(count_labels(root, "Manual only"), "Manual rank visible");
+    tap(120, 245);
+    require(count_labels(root, "2 of 2"), "Re-enable at end");
     tap(350, 245);
     tap(350, 345);
     check_choice("Off", "On");
     check_choice("Hidden", "Visible");
     tap(370, 430);
     require(last == wifi::Job::Update && selected.slot == 7 &&
-            selected.preferences.priority == 2 && !selected.preferences.automatic &&
+            selected.preferences.position == 0 &&
             selected.preferences.hidden, "Profile edit did not preserve slot or preferences");
     results.status = wifi::Status::Updated;
     require(device.poll_scan() && count_labels(root, "Settings saved"), "Missing edit result");

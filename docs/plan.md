@@ -88,8 +88,9 @@ clock, storage and API responses once their dependencies are ready. Verify
 actual Wi-Fi, encrypted storage and touchscreen setup on USB after #5. Keep the
 initial Offline image independent of network initialization.
 
-1. [#9](https://github.com/smith3v/remote14/issues/9) Manage prioritized saved profiles and RAM-only **Use once**
-   credentials. Support known open networks by explicit approval. Use the
+1. [#9](https://github.com/smith3v/remote14/issues/9) Show saved profiles in connection order
+   (1 first, manual profiles last). Keep **Use once** credentials in RAM.
+   Support known open networks by explicit approval. Use the
    ESP32-C6 HMAC provider with a separately provisioned KEY4 for encrypted
    profile storage. Never provision eFuses on boot.
 2. [#10](https://github.com/smith3v/remote14/issues/10) Configure Wi-Fi entirely on the touchscreen. Support

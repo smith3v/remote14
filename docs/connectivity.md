@@ -22,10 +22,14 @@ and select it on Remote14. Setup requires no companion device.
 
 ## Network profiles
 
-Keep up to 16 saved profiles. Under **Saved** select a network and open
-**Preferences** to change priority (1–16, higher first), Auto-connect or
-network visibility (**Visible** or **Hidden**). Save changes without interrupting
-the connection. Store saved credentials in encrypted NVS. **Use once** keeps
+Keep up to 16 saved profiles. **Saved** shows automatic networks in connection
+order, starting at 1. Manual networks appear last without numbers. Open
+**Preferences** to move a network up or down, toggle Auto-connect or change
+visibility (**Visible** or **Hidden**). New and re-enabled automatic profiles
+start at the end of the numbered list. Saving shifts the other positions
+without interrupting the connection.
+
+Store saved credentials in encrypted NVS. **Use once** keeps
 credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
@@ -49,7 +53,7 @@ off. Manual joins and **Use once** do not start an automatic session.
 
 ## Decide whether a network works
 
-- Try eligible visible profiles by priority. Probe configured hidden networks
+- Try eligible visible profiles in list order. Probe configured hidden networks
   separately. Check association, IP acquisition and a known Dash14 response
   over verified HTTPS. A successful Wi-Fi association alone proves little.
 - A venue login page or redirect means **Login required**. Skip that network

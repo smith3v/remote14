@@ -9,7 +9,7 @@ struct FakeStore : Store {
     std::array<std::optional<Profile>, saved_limit> records{};
     std::array<std::string, saved_limit> keys{};
     bool fail = false;
-    unsigned writes = 0;
+    unsigned writes = 0, fail_at = 0;
     bool read(Slot i, std::optional<Profile> &out) override
     {
         if (fail || i >= saved_limit) return false;
@@ -19,7 +19,7 @@ struct FakeStore : Store {
     bool write(Slot i, const Profile &p, std::string_view key) override
     {
         if (fail || i >= saved_limit) return false;
-        ++writes;
+        if (++writes == fail_at) return false;
         records[i] = p;
         keys[i] = key;
         return true;
@@ -122,12 +122,44 @@ static bool auto_join_scenario(FakeStore &store)
     return true;
 }
 
+static bool order_scenario(FakeStore &store)
+{
+    using S = Security;
+    Profiles p(store);
+    CHECK(p.load());
+    for (Slot i = 0; i < saved_limit; ++i)
+        CHECK(p.put({std::to_string(i), S::Wpa2, true, i == 2 ? 2u : 1u, i != 1},
+                    "synthetic" + std::to_string(i), false) == Result::Ok);
+    // Existing ties keep their original slot order. No migration on read.
+    auto list = p.order();
+    CHECK(list.count == 16 && list.automatic == 15 && list.slots[0] == 2 &&
+          list.slots[1] == 0 && list.slots[15] == 1 && list.position(1) == 0);
+    CHECK(!p.edit(0, 16, true) && !p.edit(temporary, 1, true));
+    // Interrupt a move between tied keys and reload the partially spaced list.
+    store.fail_at = store.writes + 4;
+    CHECK(!p.edit(15, 3, true) && p.load() && p.order().slots == list.slots);
+    CHECK(p.edit(15, 3, true) && p.load() && p.order().position(15) == 3);
+    CHECK(p.edit(15, 1, true) && p.load() && p.next(nullptr, 0, 0) == 15);
+    CHECK(p.edit(15, 0, false) && p.load() && !p.get(15)->automatic && !p.get(15)->hidden);
+    CHECK(p.next(nullptr, 0, 0) == 2 && p.order().position(0) == 2);
+    CHECK(p.edit(1, 15, true) && p.order().position(1) == 15);
+    CHECK(p.edit(2, 15, true) && p.order().position(2) == 15);
+    CHECK(p.forget(0) && p.append({"New", S::Wpa2, true}, "new-password", false) == Result::Ok);
+    CHECK(p.load() && p.order().position(0) == 15 && store.keys[0] == "new-password");
+    for (Slot i = 1; i < saved_limit; ++i)
+        CHECK(store.keys[i] == "synthetic" + std::to_string(i));
+    for (Slot i = 0; i < saved_limit; ++i) CHECK(p.forget(i));
+    store.writes = store.fail_at = 0;
+    return true;
+}
+
 bool wifi_scenario()
 {
     CHECK(station_scenario());
     using S = Security;
     using R = Result;
     static FakeStore store;
+    CHECK(order_scenario(store));
     constexpr auto key = "synthetic";
     const Profile venue{"Venue", S::Wpa2, false, 10};
     const Profile phone{"Phone", S::Wpa3, false, 5};
