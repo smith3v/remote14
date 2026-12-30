@@ -66,6 +66,8 @@ orientation, all touch corners, KEY debounce, power button behavior,
 wake, lock, accidental taps and readable USB-only status. Power cycle
 and verify a fresh Offline counter starts at 0–0 without provisioning.
 
+Use the [#44 self-test](../firmware/selftest/README.md) for a repeatable
+workload. Keep operator observations and production-image checks separate.
 Record the #24 memory baseline after boot and repeated Offline scenarios.
 Repeat these measurements during setup, HTTPS reconnects and OTA as those
 features land. Keep these later workloads out of the USB milestone.

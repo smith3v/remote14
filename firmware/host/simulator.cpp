@@ -1,3 +1,4 @@
+#include "../selftest/scenario.hpp"
 #include "view.hpp"
 #include <initializer_list>
 #include <SDL.h>
@@ -163,10 +164,27 @@ void check_score_layout()
     }
 }
 
+struct ScenarioDriver {
+    void hold() { render(); }
+    void release(int x, int y, bool score)
+    {
+        flushed = 0;
+        view.release(x, y);
+        render();
+        if (score) require(flushed > 0, "Missing self-test redraw");
+    }
+    void sample(const char *) {}
+    void idle() {}
+    bool ok() const { return true; }
+};
+
 void smoke()
 {
     render();
     require(flushed >= 480 * 480, "Initial frame");
+    ScenarioDriver driver;
+    for (unsigned i = 1; i <= 5; ++i)
+        require(selftest::cycle(view, driver, i) == 0, "Device self-test scenario");
     auto tap = [](int x, int y) {
         pointer(SDL_MOUSEBUTTONDOWN, x, y);
         pointer(SDL_MOUSEBUTTONUP, x, y);
