@@ -72,7 +72,8 @@ esp_err_t scan(bool automatic = false)
         const auto mode = supported(ap.authmode);
         if (!automatic) results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, mode);
         else if (mode && ap.ssid[0])
-            auto_join.observe(profiles, {reinterpret_cast<const char *>(ap.ssid), *mode, ap.rssi});
+            auto_join.observe(profiles, {reinterpret_cast<const char *>(ap.ssid), *mode, ap.rssi},
+                              ap.authmode == WIFI_AUTH_WPA2_WPA3_PSK);
     }
     esp_wifi_clear_ap_list();
     return err;
@@ -206,15 +207,25 @@ Status auto_step(bool start)
 {
     if (!results.storage) return Status::Storage;
     if (start) auto_join.reset();
-    if (start || auto_join.linked()) {
-        if (!start && connected()) {
-            results.attempted = *auto_join.linked();
+    if (auto linked = auto_join.linked()) {
+        if (connected()) {
+            results.attempted = *linked;
             return Status::Connected;
         }
-        if (!start) auto_join.failed();
+        auto_join.failed();
+    }
+    if (auto_join.needs_scan()) {
         stop();
         auto_join.begin_scan();
-        if (results.shutdown_failed || !radio() || scan(true) != ESP_OK) return Status::Waiting;
+        if (results.shutdown_failed || !radio() || scan(true) != ESP_OK) {
+            ESP_LOGW(tag, "auto scan failed");
+            return Status::Waiting;
+        }
+        for (Slot i = 0; i < saved_limit; ++i) {
+            if (const auto *p = profiles.get(i))
+                ESP_LOGI(tag, "auto slot=%u priority=%u state=%s", i, p->priority,
+                         auto_join.eligibility(i, *p));
+        }
     }
     const auto slot = auto_join.next(profiles, uint32_t(esp_timer_get_time() / 1000));
     if (!slot) return Status::Waiting;
@@ -222,6 +233,7 @@ Status auto_step(bool start)
     const auto *p = profiles.get(*slot);
     std::string key;
     if (!p || !p->automatic || !store.read_key(*slot, key)) return Status::Storage;
+    ESP_LOGI(tag, "auto join slot=%u priority=%u", *slot, p->priority);
     const auto status = join(*p, key, 8000);
     mbedtls_platform_zeroize(key.data(), key.size());
     if (status == Status::Connected) auto_join.addressed();

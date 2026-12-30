@@ -78,6 +78,8 @@ static bool auto_join_scenario(FakeStore &store)
     Profiles profiles(store);
     CHECK(profiles.load());
     AutoJoin session;
+    CHECK(session.needs_scan());
+    session.begin_scan();
     // The strongest APs need not include the preferred saved network.
     for (unsigned i = 0; i < 20; ++i) session.observe(profiles, {"Other", S::Open, -20});
     session.observe(profiles, {"Guest", S::Open, -20}); // manual only
@@ -87,18 +89,23 @@ static bool auto_join_scenario(FakeStore &store)
     session.addressed();
     CHECK(session.linked() == 0 && !session.next(profiles, 30001));
     session.failed();
+    CHECK(!session.needs_scan() && session.next(profiles, 31000) == 0);
+    session.failed();
+    CHECK(!session.needs_scan() && session.next(profiles, 32000) == 0);
+    session.failed();
+    CHECK(session.needs_scan());
     session.begin_scan();
-    session.observe(profiles, {"Phone", S::Wpa3, -45});
-    session.observe(profiles, {"Venue", S::Open, -25}); // downgrade
-    CHECK(session.next(profiles, 31000) == 0);
-    session.failed();
-    CHECK(session.next(profiles, 32000) == 0);
-    session.failed();
-    CHECK(session.next(profiles, 33000) == 1);
+    // The hotspot starts during the retries and advertises WPA2/WPA3.
+    session.observe(profiles, {"Phone", S::Wpa2, -45}, true);
+    session.observe(profiles, {"Venue", S::Wpa2, -25});
+    CHECK(!session.needs_scan() && session.next(profiles, 33000) == 1);
+    CHECK(profiles.get(1)->security == S::Wpa3);
     session.addressed();
     session.observe(profiles, {"Venue", S::Wpa2, -30});
     CHECK(!session.next(profiles, 90000)); // no preemption
     session.reset();
+    session.begin_scan();
+    session.observe(profiles, {"Phone", S::Wpa2, -20}); // WPA2 alone cannot satisfy WPA3
     session.observe(profiles, {"Venue", S::Open, -25});
     session.observe(profiles, {"Guest", S::Open, -20});
     CHECK(!session.next(profiles, 100000));

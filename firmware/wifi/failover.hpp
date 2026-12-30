@@ -74,6 +74,9 @@ public:
         current_.reset();
     }
 
+    bool retrying() const { return retries_ != 0; }
+    bool tried(Slot slot) const { return (tried_ & (1u << slot)) != 0; }
+
     std::optional<Outcome> last() const { return last_; }
 
 private:

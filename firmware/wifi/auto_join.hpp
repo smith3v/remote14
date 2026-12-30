@@ -9,13 +9,37 @@ class AutoJoin {
 public:
     void reset() { *this = {}; }
 
-    void begin_scan() { visible_ = {}; }
+    // Retry the old station directly. Discover alternatives only when we
+    // are about to use them, including hotspots started during the retries.
+    bool needs_scan() const { return stale_ && !attempt_ && !policy_.retrying(); }
 
-    void observe(const Profiles &profiles, Signal signal)
+    void begin_scan()
+    {
+        visible_ = {};
+        seen_ = 0;
+        stale_ = false;
+    }
+
+    const char *eligibility(Slot slot, const Profile &p) const
+    {
+        if (!p.automatic) return "manual";
+        if (policy_.tried(slot)) return "tried";
+        if (p.hidden) return "hidden";
+        if (!visible_[slot].ssid.empty()) return "visible";
+        return seen_ & (1u << slot) ? "security-mismatch" : "not-seen";
+    }
+
+    void observe(const Profiles &profiles, Signal signal, bool transition = false)
     {
         for (Slot i = 0; i < saved_limit; ++i) {
             const auto *p = profiles.get(i);
-            if (!p || !p->automatic || p->security != signal.security || p->ssid != signal.ssid) continue;
+            if (!p || !p->automatic || p->ssid != signal.ssid) continue;
+            seen_ |= 1u << i;
+            // WPA2/WPA3 transition APs advertise both. Keep the saved mode
+            // for the driver so WPA3 still requires SAE and PMF.
+            const bool also_wpa3 = transition && signal.security == Security::Wpa2 &&
+                                   p->security == Security::Wpa3;
+            if (p->security != signal.security && !also_wpa3) continue;
             // Keep the profile's stable string, never the driver's scan buffer.
             visible_[i] = {p->ssid, p->security, signal.rssi};
         }
@@ -34,6 +58,7 @@ public:
         if (!attempt_) return;
         policy_.addressed(*attempt_);
         addressed_ = true;
+        stale_ = true;
     }
 
     void failed(bool invalid_key = false)
@@ -52,7 +77,8 @@ public:
 
 private:
     Failover policy_;
-    bool addressed_ = false;
+    bool addressed_ = false, stale_ = true;
+    uint32_t seen_ = 0;
     std::optional<Attempt> attempt_;
     std::array<Signal, saved_limit> visible_{};
 };
