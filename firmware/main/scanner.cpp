@@ -1,4 +1,5 @@
 #include "scan.hpp"
+#include "station.hpp"
 #include "nvs_store.hpp"
 #include "esp_efuse.h"
 #include "nvs_sec_provider.h"
@@ -102,25 +103,21 @@ void publish_profiles()
     }
 }
 
-constexpr EventBits_t got_ip = 1, lost = 2;
 EventGroupHandle_t events;
-esp_netif_t *station;
 bool initialized = false, running = false;
 std::string active_ssid;
 
 void on_event(void *, esp_event_base_t base, int32_t id, void *)
 {
-    if (base == IP_EVENT && id == IP_EVENT_STA_GOT_IP) {
-        xEventGroupSetBits(events, got_ip);
-    } else {
-        xEventGroupClearBits(events, got_ip);
-        xEventGroupSetBits(events, lost);
-    }
+    const auto update = base == WIFI_EVENT ? station::link_down :
+                        id == IP_EVENT_STA_GOT_IP ? station::got_ip : station::lost_ip;
+    if (update.clear) xEventGroupClearBits(events, update.clear);
+    if (update.set) xEventGroupSetBits(events, update.set);
 }
 
 bool connected()
 {
-    return events && (xEventGroupGetBits(events) & got_ip);
+    return events && station::connected(xEventGroupGetBits(events), active_ssid);
 }
 
 bool setup()
@@ -130,8 +127,7 @@ bool setup()
     if (esp_netif_init() != ESP_OK || esp_event_loop_create_default() != ESP_OK) return false;
     events = xEventGroupCreate();
     if (!events) return false;
-    station = esp_netif_create_default_wifi_sta();
-    return station &&
+    return esp_netif_create_default_wifi_sta() &&
         esp_event_handler_register(WIFI_EVENT, WIFI_EVENT_STA_DISCONNECTED, on_event, nullptr) == ESP_OK &&
         esp_event_handler_register(IP_EVENT, IP_EVENT_STA_GOT_IP, on_event, nullptr) == ESP_OK &&
         esp_event_handler_register(IP_EVENT, IP_EVENT_STA_LOST_IP, on_event, nullptr) == ESP_OK;
@@ -144,7 +140,7 @@ void stop()
     if (esp_wifi_deinit() != ESP_OK) results.shutdown_failed = true;
     initialized = running = false;
     active_ssid.clear();
-    xEventGroupClearBits(events, got_ip);
+    xEventGroupClearBits(events, station::wake);
 }
 
 bool radio()
@@ -174,10 +170,11 @@ Status join(const Profile &p, std::string_view password)
     sta.sae_pwe_h2e = WPA3_SAE_PWE_BOTH;
     auto err = esp_wifi_set_config(WIFI_IF_STA, &config);
     mbedtls_platform_zeroize(&config, sizeof(config));
-    xEventGroupClearBits(events, got_ip | lost);
+    xEventGroupClearBits(events, station::wake);
     if (err != ESP_OK || esp_wifi_connect() != ESP_OK) return Status::Failed;
-    auto bits = xEventGroupWaitBits(events, got_ip | lost, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
-    if (!(bits & got_ip)) return bits & lost ? Status::Failed : Status::Timeout;
+    auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
+    if (bits & station::disconnected) return Status::Failed;
+    if (!(bits & station::addressed)) return Status::Timeout;
     wifi_ap_record_t ap{};
     if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK ||
         p.ssid != reinterpret_cast<const char *>(ap.ssid)) return Status::Failed;
@@ -254,7 +251,7 @@ void worker(void *)
 {
     results.status = execute();
     mbedtls_platform_zeroize(&request, sizeof(request));
-    if (!connected() || (results.status == Status::Failed && active_ssid.empty())) stop();
+    if (!connected()) stop();
     publish_profiles();
     ESP_LOGI(tag, "result=%u rows=%u storage=%u linked=%u worker_stack_min_free=%u",
              unsigned(results.status), results.count, unsigned(results.storage), unsigned(connected()),

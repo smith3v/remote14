@@ -1,4 +1,5 @@
 #include "failover.hpp"
+#include "station.hpp"
 #include <cstdio>
 
 using namespace remote14::wifi;
@@ -41,8 +42,39 @@ struct FakeStore : Store {
 
 #define CHECK(test) do { if (!(test)) { std::printf("Wi-Fi check failed at line %d\n", __LINE__); return false; } } while (0)
 
+static bool station_scenario()
+{
+    unsigned bits = 0;
+    auto deliver = [&](station::Update update) {
+        bits = (bits & ~update.clear) | update.set;
+    };
+
+    // The old lease timer fires while the next connection waits for DHCP.
+    deliver(station::lost_ip);
+    CHECK(!(bits & station::wake));
+    deliver(station::got_ip);
+    CHECK(station::connected(bits, "Court"));
+    deliver(station::lost_ip);
+    CHECK(!station::connected(bits, "Court"));
+    deliver(station::got_ip);
+    CHECK(station::connected(bits, "Court"));
+
+    // A real disconnect must still end a pending wait.
+    deliver(station::link_down);
+    CHECK((bits & station::wake) == station::disconnected);
+    CHECK(!station::connected(bits, "Court"));
+
+    // The wait timed out before the worker received the address.
+    bits = 0;
+    deliver(station::got_ip);
+    CHECK(bits & station::addressed);
+    CHECK(!station::connected(bits, ""));
+    return true;
+}
+
 bool wifi_scenario()
 {
+    CHECK(station_scenario());
     using S = Security;
     using R = Result;
     static FakeStore store;
