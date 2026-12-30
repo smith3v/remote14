@@ -24,8 +24,9 @@ and select it on Remote14. Setup requires no companion device.
 
 Keep up to 16 saved profiles. Under **Saved** select a network and open
 **Preferences** to change priority (1–16, higher first), Auto-connect or
-Hidden. Save changes without interrupting the connection. Store saved
-credentials in encrypted NVS. **Use once** keeps credentials in RAM only, including the Wi-Fi driver
+network visibility (**Visible** or **Hidden**). Save changes without interrupting
+the connection. Store saved credentials in encrypted NVS. **Use once** keeps
+credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
 

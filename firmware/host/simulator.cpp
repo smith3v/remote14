@@ -1,4 +1,5 @@
 #include "view.hpp"
+#include "widgets.hpp"
 #include <initializer_list>
 #include <SDL.h>
 #include <cstdio>
@@ -192,6 +193,16 @@ void scan_scenario()
         device.release(x, y);
         render();
     };
+    auto check_choice = [&](const char *active, const char *inactive) {
+        unsigned found = 0;
+        for (unsigned i = 0; i < lv_obj_get_child_count(root); ++i) {
+            auto *tile = lv_obj_get_child(root, i);
+            const auto color = lv_obj_get_style_bg_color(tile, LV_PART_MAIN);
+            if (count_labels(tile, active) && lv_color_eq(color, lv_color_hex(widgets::mint))) ++found;
+            if (count_labels(tile, inactive) && lv_color_eq(color, lv_color_hex(widgets::slate))) ++found;
+        }
+        require(found == 2, "Wrong Wi-Fi choice highlight");
+    };
     require(!starts, "Unexpected scan on boot");
     tap(100, 400);
     require(starts == 1 && count_labels(root, "Scanning..."), "Scan did not start");
@@ -230,9 +241,14 @@ void scan_scenario()
     tap(150, 425);
     tap(100, 100);
     tap(220, 170);
-    tap(410, 165);
-    tap(200, 245);
-    tap(220, 345);
+    check_choice("On", "Off");
+    check_choice("Visible", "Hidden");
+    tap(410, 135);
+    tap(350, 245);
+    tap(350, 245);
+    tap(350, 345);
+    check_choice("Off", "On");
+    check_choice("Hidden", "Visible");
     tap(370, 430);
     require(last == wifi::Job::Update && selected.slot == 7 &&
             selected.preferences.priority == 2 && !selected.preferences.automatic &&
@@ -263,7 +279,13 @@ void scan_scenario()
     tap(72, 130);
     tap(360, 430);
     tap(400, 200);
-    tap(200, 335);
+    check_choice("Visible", "Hidden");
+    tap(350, 345);
+    tap(350, 345);
+    check_choice("Hidden", "Visible");
+    tap(130, 345);
+    check_choice("Visible", "Hidden");
+    tap(350, 345);
     tap(360, 430);
     for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
     tap(360, 430);

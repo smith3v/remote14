@@ -14,7 +14,8 @@ access points. Non-printable and non-ASCII bytes appear as question marks.
 
 For a hidden network or a hotspot that is still starting, tap **Add**.
 Enter the exact SSID (1–32 printable ASCII characters), tap **Next**, choose
-Open, WPA2 or WPA3, and turn **Hidden** on for a non-broadcast SSID.
+Open, WPA2 or WPA3, then choose **Visible** (default) or **Hidden**
+under **Network visibility**. The selected option is highlighted in mint.
 Tap **Next** to confirm an open join or enter a password.
 
 Select a WPA2 or WPA3 personal network. Enter 8–63 printable ASCII characters
@@ -29,7 +30,8 @@ display-only. The driver receives the original SSID bytes.
   join does not establish internet or server reachability.
 - **Saved** lists up to 16 profiles, including absent networks. Select one to
   **Connect** or **Forget** with confirmation. Under **Preferences**, set
-  priority (1–16, higher first), Auto-connect and Hidden, then tap **Save**.
+  priority (1–16, higher first), Auto-connect (**On** or **Off**)
+  and network visibility, then tap **Save**.
   These settings persist without reconnecting. **Off** disconnects Wi-Fi.
   On startup the radio stays off until Settings is opened. Reconnect manually
   after a restart. Automatic failover is a separate milestone.

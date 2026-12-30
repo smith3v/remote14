@@ -8,9 +8,10 @@ using wifi::Job;
 using wifi::Status;
 constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
 constexpr Rect more{198, 398, 83, 68}, add{286, 398, 74, 68}, rescan{365, 398, 110, 68};
-constexpr Rect options{28, 146, 424, 66}, hidden{28, 306, 424, 66};
-constexpr Rect less{28, 136, 78, 64}, plus{374, 136, 78, 64};
-constexpr Rect automatic{28, 218, 424, 66};
+constexpr Rect options{28, 146, 424, 66};
+constexpr Rect less{28, 102, 78, 64}, plus{374, 102, 78, 64};
+constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
+constexpr Rect visible{28, 318, 206, 62}, hidden{246, 318, 206, 62};
 constexpr Rect mode(unsigned i) { return {16 + int(i) * 152, 186, 144, 72}; }
 constexpr Rect once{119, 398, 154, 68}, remember{282, 398, 186, 68};
 constexpr Rect action{28, 228, 424, 72}, remove{28, 312, 424, 66};
@@ -150,16 +151,17 @@ bool View::scan_tap(int x, int y)
             show_length();
             return false;
         }
+    } else if ((screen_ == Screen::Security || screen_ == Screen::Edit) &&
+               (hit(visible) || hit(hidden))) {
+        prefs.hidden = hit(hidden);
     } else if (screen_ == Screen::Security) {
-        if (hit(hidden)) prefs.hidden = !prefs.hidden;
-        else if (hit(remember)) screen_ = Screen::Password;
+        if (hit(remember)) screen_ = Screen::Password;
         else for (unsigned i = 0; i < 3; ++i)
             if (hit(mode(i))) selection_.security = wifi::Security(i);
     } else if (screen_ == Screen::Edit) {
         if (hit(less) && prefs.priority > 1) --prefs.priority;
         if (hit(plus) && prefs.priority < wifi::saved_limit) ++prefs.priority;
-        if (hit(automatic)) prefs.automatic = !prefs.automatic;
-        if (hit(hidden)) prefs.hidden = !prefs.hidden;
+        if (hit(auto_on) || hit(auto_off)) prefs.automatic = hit(auto_on);
         if (hit(remember)) submit(Job::Update);
     } else if (screen_ == Screen::Profile) {
         const auto &row = results_->saved[selected_];
@@ -233,14 +235,18 @@ void View::draw_scan()
                 button(mode(i), names[i], selection_.security == wifi::Security(i) ? mint : slate);
             button(remember, "Next", mint);
         } else {
-            text("Higher priority goes first", 78, muted);
-            lv_label_set_text_fmt(text("", 152), "Priority %u", prefs.priority);
+            text("Higher priority goes first", 64, muted);
+            lv_label_set_text_fmt(text("", 120), "Priority %u", prefs.priority);
             button(less, "-");
             button(plus, "+");
-            button(automatic, prefs.automatic ? "Auto-connect on" : "Auto-connect off");
+            text("Auto-connect", 174, muted);
+            button(auto_on, "On", prefs.automatic ? mint : slate);
+            button(auto_off, "Off", prefs.automatic ? slate : mint);
             button(remember, "Save", mint);
         }
-        button(hidden, prefs.hidden ? "Hidden on" : "Hidden off");
+        text("Network visibility", 282, muted);
+        button(visible, "Visible", prefs.hidden ? slate : mint);
+        button(hidden, "Hidden", prefs.hidden ? mint : slate);
         return;
     }
     if (screen_ == Screen::Password || screen_ == Screen::Ssid) {
