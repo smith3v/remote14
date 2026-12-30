@@ -101,6 +101,39 @@ unsigned count_labels(lv_obj_t *obj, const char *text, bool disabled = false)
     return count;
 }
 
+void decision(TapEvent event, const char *what, const char *target = "-")
+{
+    require(event.decision && !std::strcmp(event.decision, what) &&
+            !std::strcmp(event.target, target), what);
+}
+
+void check_feedback(int x, int y, const char *name)
+{
+    auto *root = lv_screen_active();
+    lv_obj_t *tile = nullptr;
+    for (unsigned i = 0; i < lv_obj_get_child_count(root); ++i) {
+        auto *child = lv_obj_get_child(root, i);
+        if (lv_obj_get_child_count(child) && x >= lv_obj_get_x(child) && x <= lv_obj_get_x2(child) &&
+            y >= lv_obj_get_y(child) && y <= lv_obj_get_y2(child)) tile = child;
+    }
+    require(tile, "Missing tile");
+    const auto normal = lv_obj_get_style_bg_color(tile, LV_PART_MAIN);
+    const auto before = view.snapshot();
+    flushed = 0;
+    decision(view.press(x, y), "pressed", name);
+    lv_timer_handler();
+    require(flushed && !lv_color_eq(normal, lv_obj_get_style_bg_color(tile, LV_PART_MAIN)),
+            "Press must visibly change the tile on the next timer pass");
+    const auto held = view.snapshot();
+    require(held.page == before.page && held.home == before.home && held.away == before.away &&
+            held.locked == before.locked, "Press fired before release");
+    decision(view.cancel(), "cancelled", name);
+    lv_timer_handler();
+    require(lv_color_eq(normal, lv_obj_get_style_bg_color(tile, LV_PART_MAIN)),
+            "Cancel must restore tile");
+    require(!view.release(x, y).decision, "Cancelled tap committed");
+}
+
 void check_score_layout()
 {
     auto *screen = lv_screen_active();
@@ -148,6 +181,9 @@ void smoke()
     require(count_labels(screen, "Online") == 1 && count_labels(screen, "Connected match") == 1 &&
             count_labels(screen, "Settings") == 1 && count_labels(screen, "Unavailable") == 2,
             "Unavailable Online and Settings entries");
+    check_feedback(140, 180, "Offline");
+    decision(view.press(140, 300), "unavailable");
+    decision(view.press(5, 5), "miss");
     tap(140, 300);
     require(view.snapshot().page == Page::Menu, "Disabled mode");
     tap(180, 180);
@@ -155,14 +191,38 @@ void smoke()
     render();
     require(count_labels(screen, "OFFLINE") == 1, "Offline header");
     require(count_labels(screen, "-1", true) == 2, "Both corrections disabled at zero");
+    decision(view.press(100, 320), "limit", "Home-1");
+    check_feedback(110, 150, "Home");
+    check_feedback(350, 150, "Away");
+    check_feedback(240, 420, "Lock");
+    decision(view.press(230, 150), "pressed", "Home");
+    decision(view.move(235, 150), "outside", "Home");
+    require(!view.release(230, 150).decision, "Leaving and returning restored tap");
+    decision(view.press(110, 150), "pressed", "Home");
+    decision(view.move(85, 150), "movement", "Home");
+    require(!view.release(110, 150).decision, "Movement cancellation lost");
+    decision(view.press(110, 150), "pressed", "Home");
+    decision(view.release(110, 175), "movement", "Home");
+    check(0, 0);
+    render();
     flushed = 0;
-    tap(110, 150);
+    decision(view.press(110, 150), "pressed", "Home");
+    decision(view.release(86, 126), "accepted", "Home");
     pointer(SDL_MOUSEBUTTONUP, 110, 150);
     check(1, 0);
     render();
     require(flushed && flushed < 480 * 480, "Partial pointer redraw");
     require(count_labels(screen, "-1", true) == 1, "Independent correction controls");
+    check_feedback(100, 320, "Home-1");
+    decision(view.press(350, 150), "pressed", "Away");
     key(SDLK_RETURN);
+    require(!view.release(350, 150).decision, "KEY did not cancel held tap");
+    check(0, 0);
+    decision(view.press(110, 150), "pressed", "Home");
+    key(SDLK_l);
+    require(view.snapshot().locked, "Power did not lock during tap");
+    key(SDLK_l);
+    require(!view.release(110, 150).decision, "Power did not cancel held tap");
     check(0, 0);
     SDL_Event repeat{};
     repeat.type = SDL_KEYDOWN;
@@ -196,7 +256,7 @@ void smoke()
     stroke(110, 210, 110, 170, 110, 120);
     stroke(110, 110, 170, 110, 210, 110);
     stroke(350, 300, 350, 325, 350, 350);
-    stroke(110, 110, 110, 123, 110, 110);
+    stroke(110, 110, 110, 135, 110, 110);
     // A lift can be the only sample showing displacement.
     pointer(SDL_MOUSEBUTTONDOWN, 110, 110);
     pointer(SDL_MOUSEBUTTONUP, 110, 200);
@@ -204,7 +264,7 @@ void smoke()
     key(SDLK_RETURN);
     check(1, 0);
     pointer(SDL_MOUSEBUTTONDOWN, 350, 110);
-    pointer(SDL_MOUSEBUTTONUP, 362, 122);
+    pointer(SDL_MOUSEBUTTONUP, 374, 134);
     check(1, 1);
     tap(100, 320);
     check(0, 1);
@@ -227,6 +287,7 @@ void smoke()
     check(99, 50);
     require(count_labels(screen, "MAX") == 1 && count_labels(screen, "+1") == 1,
             "Only Home is at the limit");
+    decision(view.press(100, 160), "limit", "Home");
     tap(100, 160);
     key(SDLK_h);
     check(99, 50);
@@ -255,6 +316,9 @@ void smoke()
             count_labels(screen, "Wi-Fi available") == 1, "Wi-Fi does not change mode");
     tap(240, 420);
     require(view.snapshot().locked, "Lock");
+    render();
+    decision(view.press(110, 150), "locked");
+    check_feedback(240, 420, "Unlock");
     stroke(405, 144, 397, 203, 422, 340);
     check(98, 98);
     tap(100, 160);

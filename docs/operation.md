@@ -57,6 +57,11 @@ current even while the stream is behind.
 | Swipe in any direction | Cancel the tap without triggering an action |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
+An enabled control changes shade on contact. Its action runs once on
+release. Leaving the control or moving more than 24 pixels from the
+starting point on either axis cancels the tap permanently for that contact.
+Locked controls and score changes blocked by the 0–99 limits stay inactive.
+
 Represent undo as a correction. Never erase a confirmed event. Disable undo
 when the target is ambiguous. Verify button behavior, accidental touches,
 screen dimming and readability in a gym before finalizing gestures.
