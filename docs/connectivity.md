@@ -7,13 +7,14 @@
 1. Open **Settings** on Remote14. Keep Offline immediately available on a
    fresh device. Never interrupt scoring to ask for network settings.
 2. Select a 2.4 GHz network from the scan. For a hidden or absent network,
-   offer manual SSID and security entry on the same screen.
+   tap **Add**, enter the SSID and select security and visibility.
 3. Enter the password on the handheld. Mask it and suppress touch traces
    during entry. Require explicit approval for open networks. Choose
    **Remember** or **Use once**. Clear draft credentials on cancellation or
-   idle timeout.
-4. Show progress and the result on Remote14. Allow a retry if a hotspot is
-   still starting. Keep the candidate in RAM until it receives an IP address.
+   two minutes of inactivity.
+4. Show progress and the result on Remote14. If a hotspot is still starting,
+   turn it on and tap **Retry** without retyping the password. Keep the
+   candidate in RAM until it receives an IP address.
    A failed replacement must leave the saved profile intact.
 
 A phone is optional. To use one as a hotspot, enable 2.4 GHz compatibility
@@ -21,9 +22,11 @@ and select it on Remote14. Setup requires no companion device.
 
 ## Network profiles
 
-Target up to 16 saved profiles with SSID, security mode, hidden flag,
-priority and auto-connect preference. Store saved credentials in encrypted
-NVS. **Use once** keeps credentials in RAM only, including the Wi-Fi driver
+Keep up to 16 saved profiles. Under **Saved** select a network and open
+**Preferences** to change priority (1–16, higher first), Auto-connect or
+network visibility (**Visible** or **Hidden**). Save changes without interrupting
+the connection. Store saved credentials in encrypted NVS. **Use once** keeps
+credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
 

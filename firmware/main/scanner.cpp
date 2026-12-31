@@ -100,6 +100,7 @@ void publish_profiles()
         row.security = p->security == Security::Open ? "Open" :
                        p->security == Security::Wpa3 ? "WPA3" : "WPA2";
         row.slot = slot;
+        row.preferences = {p->priority, p->automatic, p->hidden};
     }
 }
 
@@ -107,8 +108,12 @@ EventGroupHandle_t events;
 bool initialized = false, running = false;
 std::string active_ssid;
 
-void on_event(void *, esp_event_base_t base, int32_t id, void *)
+std::atomic<int> disconnect_reason{0};
+
+void on_event(void *, esp_event_base_t base, int32_t id, void *data)
 {
+    if (base == WIFI_EVENT && data)
+        disconnect_reason = static_cast<wifi_event_sta_disconnected_t *>(data)->reason;
     const auto update = base == WIFI_EVENT ? station::link_down :
                         id == IP_EVENT_STA_GOT_IP ? station::got_ip : station::lost_ip;
     if (update.clear) xEventGroupClearBits(events, update.clear);
@@ -171,9 +176,18 @@ Status join(const Profile &p, std::string_view password)
     auto err = esp_wifi_set_config(WIFI_IF_STA, &config);
     mbedtls_platform_zeroize(&config, sizeof(config));
     xEventGroupClearBits(events, station::wake);
+    disconnect_reason = 0;
     if (err != ESP_OK || esp_wifi_connect() != ESP_OK) return Status::Failed;
     auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
-    if (bits & station::disconnected) return Status::Failed;
+    if (bits & station::disconnected) {
+        switch (disconnect_reason.load()) {
+        case WIFI_REASON_NO_AP_FOUND: return Status::Missing;
+        case WIFI_REASON_AUTH_FAIL:
+        case WIFI_REASON_4WAY_HANDSHAKE_TIMEOUT:
+        case WIFI_REASON_HANDSHAKE_TIMEOUT: return Status::Auth;
+        default: return Status::Failed;
+        }
+    }
     if (!(bits & station::addressed)) return Status::Timeout;
     wifi_ap_record_t ap{};
     if (esp_wifi_sta_get_ap_info(&ap) != ESP_OK ||
@@ -184,7 +198,7 @@ Status join(const Profile &p, std::string_view password)
 
 struct Request {
     Job job;
-    unsigned index;
+    Selection selection;
     char password[65];
 };
 Request request{};
@@ -194,7 +208,8 @@ Status execute()
     static const bool available = setup();
     if (!available) return Status::Failed;
     const auto job = request.job;
-    const unsigned i = request.index;
+    const auto &selection = request.selection;
+    const auto &prefs = selection.preferences;
     if (job == Job::Scan) {
         static const bool storage = open_profiles();
         results.storage = storage;
@@ -207,9 +222,9 @@ Status execute()
         stop();
         return Status::Disconnected;
     }
-    if (job == Job::Forget || job == Job::Connect) {
-        if (i >= results.saved_count) return Status::Storage;
-        const auto slot = results.saved[i].slot;
+    if (job == Job::Forget || job == Job::Connect || job == Job::Update) {
+        const auto slot = selection.slot;
+        if (slot >= saved_limit) return Status::Storage;
         const auto *p = profiles.get(slot);
         if (!p) return Status::Storage;
         if (job == Job::Forget) {
@@ -220,13 +235,18 @@ Status execute()
         }
         std::string key;
         if (!store.read_key(slot, key)) return Status::Storage;
-        auto status = join(*p, key);
+        Status status;
+        if (job == Job::Update) {
+            Profile edited{p->ssid, p->security, prefs.hidden, prefs.priority, prefs.automatic};
+            status = profiles.put(edited, key, false, true) == Result::Ok
+                ? Status::Updated : Status::Storage;
+        } else {
+            status = join(*p, key);
+        }
         mbedtls_platform_zeroize(key.data(), key.size());
         return status;
     }
-    if (i >= results.count || !results.rows[i].mode) return Status::Failed;
-    auto &row = results.rows[i];
-    Profile p{row.ssid, *row.mode, false, 1, true};
+    Profile p{selection.ssid, selection.security, prefs.hidden, prefs.priority, prefs.automatic};
     bool replacing = false;
     for (Slot slot = 0; slot < saved_limit; ++slot) {
         auto *old = profiles.get(slot);
@@ -260,11 +280,11 @@ void worker(void *)
     vTaskDelete(nullptr);
 }
 
-bool start(Job job, unsigned index, std::string_view password)
+bool start(Job job, const Selection &selection, std::string_view password)
 {
     if (password.size() > 64) return false;
     ready.store(false, std::memory_order_relaxed);
-    request = {job, index, {}};
+    request = {job, selection, {}};
     if (!password.empty()) memcpy(request.password, password.data(), password.size());
     if (xTaskCreate(worker, "wifi_work", 8192, nullptr, 1, nullptr) == pdPASS) return true;
     mbedtls_platform_zeroize(&request, sizeof(request));

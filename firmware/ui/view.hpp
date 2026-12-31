@@ -48,10 +48,14 @@ private:
     bool scan_tap(int x, int y);
     void submit(wifi::Job job);
     void clear_key();
+    void clear_draft();
     void show_length();
-    enum class Screen { Nearby, Saved, Password, Profile, Forget, Result };
+    enum class Screen { Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result };
     Screen screen_ = Screen::Nearby;
     unsigned selected_ = 0, layout_ = 0, length_ = 0;
+    wifi::Selection selection_{};
+    uint32_t last_input_ = 0;
+    bool retry_ = false;
     char password_[65]{};
     lv_obj_t *length_label_ = nullptr;
     wifi::Job job_ = wifi::Job::Scan;

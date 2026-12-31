@@ -1,12 +1,18 @@
 #include "widgets.hpp"
+#include <cstring>
 
 namespace remote14 {
 using namespace widgets;
 namespace {
 using wifi::Job;
 using wifi::Status;
-constexpr Rect back{12, 398, 98, 68}, saved{118, 398, 104, 68};
-constexpr Rect more{230, 398, 94, 68}, rescan{332, 398, 136, 68};
+constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
+constexpr Rect more{198, 398, 83, 68}, add{286, 398, 74, 68}, rescan{365, 398, 110, 68};
+constexpr Rect options{28, 146, 424, 66};
+constexpr Rect less{28, 102, 78, 64}, plus{374, 102, 78, 64};
+constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
+constexpr Rect visible{28, 318, 206, 62}, hidden{246, 318, 206, 62};
+constexpr Rect mode(unsigned i) { return {16 + int(i) * 152, 186, 144, 72}; }
 constexpr Rect once{119, 398, 154, 68}, remember{282, 398, 186, 68};
 constexpr Rect action{28, 228, 424, 72}, remove{28, 312, 424, 66};
 constexpr Rect shift{8, 330, 104, 54}, symbols{120, 330, 100, 54};
@@ -23,6 +29,9 @@ constexpr const char *layouts[] = {
 const char *message(Status status)
 {
     switch (status) {
+    case Status::Updated: return "Settings saved";
+    case Status::Missing: return "Not found. Check hotspot.";
+    case Status::Auth: return "Check password and security.";
     case Status::Connected: return "Joined Wi-Fi";
     case Status::Saved: return "Joined and saved";
     case Status::Forgotten: return "Profile removed";
@@ -44,12 +53,20 @@ void View::clear_key()
     length_ = layout_ = 0;
 }
 
+void View::clear_draft()
+{
+    clear_key();
+    selection_ = {};
+    retry_ = false;
+}
+
 void View::submit(Job job)
 {
     job_ = job;
     results_ = nullptr;
-    scanning_ = scanner_->start(job, selected_, {password_, length_});
-    clear_key();
+    scanning_ = scanner_->start(job, selection_, {password_, length_});
+    retry_ = scanning_ && (job == Job::Once || job == Job::Remember || job == Job::Connect);
+    if (!retry_) clear_draft();
     offset_ = 0;
     screen_ = job == Job::Scan ? Screen::Nearby : Screen::Result;
 }
@@ -58,6 +75,14 @@ bool View::poll_scan()
 {
     if (!scanning_) {
         if (scanner_ && network_ != scanner_->connected()) network(scanner_->connected());
+        if (scan_open_ && (retry_ || screen_ == Screen::Ssid || screen_ == Screen::Security ||
+                           screen_ == Screen::Password || screen_ == Screen::Edit) &&
+            lv_tick_elaps(last_input_) >= 120000) {
+            clear_draft();
+            screen_ = Screen::Nearby;
+            offset_ = 0;
+            draw();
+        }
         return false;
     }
     if (scan_open_ && pressed_) return false;
@@ -65,6 +90,9 @@ bool View::poll_scan()
     if (!results_) return false;
     scanning_ = false;
     network_ = scanner_->connected();
+    const auto status = results_->status;
+    if (results_->shutdown_failed || (status != Status::Failed && status != Status::Missing &&
+        status != Status::Auth && status != Status::Timeout)) clear_draft();
     if (scan_open_) draw();
     else network(network_);
     return true;
@@ -72,11 +100,15 @@ bool View::poll_scan()
 
 void View::show_length()
 {
-    lv_label_set_text_fmt(length_label_, "Password   %u / 63     (8 minimum)", length_);
+    if (screen_ == Screen::Ssid)
+        lv_label_set_text(length_label_, length_ ? selection_.ssid : "Enter network name (SSID)");
+    else
+        lv_label_set_text_fmt(length_label_, "Password   %u / 63     (8 minimum)", length_);
 }
 
 bool View::scan_tap(int x, int y)
 {
+    last_input_ = lv_tick_get();
     const auto hit = [&](Rect r) { return r.contains(x, y); };
     if (!scan_open_) {
         scan_open_ = true;
@@ -84,17 +116,23 @@ bool View::scan_tap(int x, int y)
         return true;
     }
     if (hit(back)) {
-        clear_key();
+        clear_draft();
         if (scanning_ || !results_ || results_->shutdown_failed || screen_ == Screen::Nearby)
             scan_open_ = false;
-        else if (screen_ == Screen::Forget) screen_ = Screen::Profile;
+        else if (screen_ == Screen::Forget || screen_ == Screen::Edit) screen_ = Screen::Profile;
         else if (screen_ == Screen::Profile) screen_ = Screen::Saved;
         else { screen_ = Screen::Nearby; offset_ = 0; }
         return true;
     }
-    if (screen_ == Screen::Password) {
-        if (hit(once) || hit(remember)) {
-            if (results_->rows[selected_].mode != wifi::Security::Open && length_ < 8) {
+    auto &prefs = selection_.preferences;
+    if (screen_ == Screen::Ssid || screen_ == Screen::Password) {
+        const bool ssid = screen_ == Screen::Ssid;
+        if (ssid && hit(remember)) {
+            if (!length_) return false;
+            length_ = layout_ = 0;
+            screen_ = Screen::Security;
+        } else if (hit(once) || hit(remember)) {
+            if (selection_.security != wifi::Security::Open && length_ < 8) {
                 lv_label_set_text(length_label_, "Enter at least 8 characters");
                 return false;
             }
@@ -102,24 +140,42 @@ bool View::scan_tap(int x, int y)
         } else if (hit(shift)) layout_ ^= 1;
         else if (hit(symbols)) layout_ = layout_ >= 2 ? 0 : 2;
         else {
+            auto *buffer = ssid ? selection_.ssid : password_;
             if (hit(erase)) {
-                if (length_) password_[--length_] = 0;
-            } else if (length_ < 63) {
-                if (hit(space)) password_[length_++] = ' ';
+                if (length_) buffer[--length_] = 0;
+            } else if (length_ < (ssid ? 32u : 63u)) {
+                if (hit(space)) buffer[length_++] = ' ';
                 else for (unsigned i = 0; layouts[layout_][i]; ++i)
-                    if (hit(key(i))) { password_[length_++] = layouts[layout_][i]; break; }
+                    if (hit(key(i))) { buffer[length_++] = layouts[layout_][i]; break; }
             }
             show_length();
             return false;
         }
+    } else if ((screen_ == Screen::Security || screen_ == Screen::Edit) &&
+               (hit(visible) || hit(hidden))) {
+        prefs.hidden = hit(hidden);
+    } else if (screen_ == Screen::Security) {
+        if (hit(remember)) screen_ = Screen::Password;
+        else for (unsigned i = 0; i < 3; ++i)
+            if (hit(mode(i))) selection_.security = wifi::Security(i);
+    } else if (screen_ == Screen::Edit) {
+        if (hit(less) && prefs.priority > 1) --prefs.priority;
+        if (hit(plus) && prefs.priority < wifi::saved_limit) ++prefs.priority;
+        if (hit(auto_on) || hit(auto_off)) prefs.automatic = hit(auto_on);
+        if (hit(remember)) submit(Job::Update);
     } else if (screen_ == Screen::Profile) {
-        if (hit(remove)) screen_ = Screen::Forget;
+        const auto &row = results_->saved[selected_];
+        selection_.slot = row.slot;
+        prefs = row.preferences;
+        if (hit(options)) screen_ = Screen::Edit;
+        else if (hit(remove)) screen_ = Screen::Forget;
         else submit(Job::Connect);
     } else if (screen_ == Screen::Forget) submit(Job::Forget);
-    else if (hit(rescan)) submit(Job::Scan);
-    else if (screen_ == Screen::Result && hit(action)) submit(Job::Disconnect);
+    else if (hit(rescan)) { clear_draft(); submit(Job::Scan); }
+    else if (screen_ == Screen::Result && hit(action)) submit(retry_ ? job_ : Job::Disconnect);
     else if (screen_ == Screen::Saved && hit(saved)) submit(Job::Disconnect);
-    else if (hit(saved)) { offset_ = 0; screen_ = Screen::Saved; }
+    else if (hit(saved)) { clear_draft(); offset_ = 0; screen_ = Screen::Saved; }
+    else if (hit(add)) { clear_draft(); screen_ = Screen::Ssid; }
     else if (hit(more)) {
         const auto count = screen_ == Screen::Saved ? results_->saved_count : results_->count;
         offset_ = offset_ + 4 < count ? offset_ + 4 : 0;
@@ -127,7 +183,13 @@ bool View::scan_tap(int x, int y)
         for (unsigned i = 0; i < 4; ++i) {
             if (!hit(row(i))) continue;
             selected_ = offset_ + i;
-            screen_ = screen_ == Screen::Saved ? Screen::Profile : Screen::Password;
+            if (screen_ == Screen::Saved) screen_ = Screen::Profile;
+            else {
+                const auto &r = results_->rows[selected_];
+                std::memcpy(selection_.ssid, r.ssid, sizeof(selection_.ssid));
+                selection_.security = *r.mode;
+                screen_ = Screen::Password;
+            }
             break;
         }
     }
@@ -144,25 +206,58 @@ void View::draw_scan()
     auto text = [](const char *msg, int y, unsigned color = white) {
         return label(lv_screen_active(), msg, color, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, y);
     };
+    auto centered = [&](const char *value, int y) {
+        auto *obj = text(value, y);
+        lv_obj_set_width(obj, 448);
+        lv_label_set_long_mode(obj, LV_LABEL_LONG_DOT);
+        lv_obj_set_style_text_align(obj, LV_TEXT_ALIGN_CENTER, 0);
+        return obj;
+    };
     button(back, "Back");
     if (scanning_) {
-        text(job_ == Job::Scan ? "Looking for 2.4 GHz networks" : "Please wait...", 192);
+        text(job_ == Job::Scan ? "Looking for 2.4 GHz networks" :
+             retry_ ? "Joining and waiting for IP..." : "Please wait...", 192);
         return;
     }
     if (!results_) {
-        text("Scan failed", 192);
+        text(job_ == Job::Scan ? "Scan failed" : "Cannot start. Rescan to retry.", 192);
         button(rescan, "Rescan", mint);
         return;
     }
     if (results_->shutdown_failed) { text("Restart to stop Wi-Fi", 192); return; }
-    if (screen_ == Screen::Password) {
-        const auto &r = results_->rows[selected_];
-        if (r.mode == wifi::Security::Open) {
+    const auto &prefs = selection_.preferences;
+    if (screen_ == Screen::Security || screen_ == Screen::Edit) {
+        if (screen_ == Screen::Security) {
+            centered(selection_.ssid, 76);
+            text("Security", 134, muted);
+            constexpr const char *names[] = {"Open", "WPA2", "WPA3"};
+            for (unsigned i = 0; i < 3; ++i)
+                button(mode(i), names[i], selection_.security == wifi::Security(i) ? mint : slate);
+            button(remember, "Next", mint);
+        } else {
+            text("Higher priority goes first", 64, muted);
+            lv_label_set_text_fmt(text("", 120), "Priority %u", prefs.priority);
+            button(less, "-");
+            button(plus, "+");
+            text("Auto-connect", 174, muted);
+            button(auto_on, "On", prefs.automatic ? mint : slate);
+            button(auto_off, "Off", prefs.automatic ? slate : mint);
+            button(remember, "Save", mint);
+        }
+        text("Network visibility", 282, muted);
+        button(visible, "Visible", prefs.hidden ? slate : mint);
+        button(hidden, "Hidden", prefs.hidden ? mint : slate);
+        return;
+    }
+    if (screen_ == Screen::Password || screen_ == Screen::Ssid) {
+        if (selection_.security == wifi::Security::Open) {
             text("Join an unencrypted network?", 142, amber);
-            text(r.name, 198);
+            wifi::ScanResults::Row display;
+            display.identify(selection_.ssid);
+            centered(display.name, 198);
             text("Only join a trusted network.", 265);
         } else {
-            length_label_ = text("", 62);
+            length_label_ = centered("", 62);
             show_length();
             for (unsigned i = 0; layouts[layout_][i]; ++i) {
                 char caption[] = {layouts[layout_][i], 0};
@@ -173,6 +268,10 @@ void View::draw_scan()
             button(space, "Space");
             button(erase, "Del");
         }
+        if (screen_ == Screen::Ssid) {
+            button(remember, "Next", mint);
+            return;
+        }
         button(once, "Use once");
         if (results_->storage) button(remember, "Remember", mint);
         else label(lv_screen_active(), "No storage", amber, LV_FONT_DEFAULT, LV_ALIGN_TOP_LEFT, 310, 426);
@@ -180,12 +279,13 @@ void View::draw_scan()
     }
     if (screen_ == Screen::Profile || screen_ == Screen::Forget) {
         const auto &p = results_->saved[selected_];
-        text(p.name, 96);
+        centered(p.name, 62);
         if (screen_ == Screen::Forget) {
             text("Remove this profile?", 165);
             button(remove, "Confirm removal", amber);
         } else {
-            text(p.security, 152, muted);
+            text(p.security, 102, muted);
+            button(options, "Preferences");
             button(action, p.mode == wifi::Security::Open ? "Join open network" : "Connect", mint);
             button(remove, "Forget", amber);
         }
@@ -195,10 +295,12 @@ void View::draw_scan()
     if (screen_ != Screen::Saved) button(saved, "Saved");
     if (screen_ == Screen::Result) {
         text(message(results_->status), 150);
-        if (network_) button(action, "Disconnect");
+        if (retry_) button(action, "Retry", mint);
+        else if (network_) button(action, "Disconnect");
         return;
     }
     const bool stored = screen_ == Screen::Saved;
+    if (!stored) button(add, "Add");
     if (stored && network_) button(saved, "Off", amber);
     if (stored && !results_->storage) { text("Storage unavailable", 192); return; }
     if (!stored && results_->failed) { text("Scan failed", 192); return; }
@@ -215,7 +317,9 @@ void View::draw_scan()
         lv_label_set_long_mode(name, LV_LABEL_LONG_DOT);
         lv_obj_set_width(name, 410);
         auto *info = label(card, "", muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 16, 17);
-        if (stored) lv_label_set_text_fmt(info, "%s    Saved", r.security);
+        if (stored) lv_label_set_text_fmt(info, "%s   Priority %u   %s%s", r.security,
+            r.preferences.priority, r.preferences.automatic ? "Auto" : "Manual",
+            r.preferences.hidden ? "   Hidden" : "");
         else lv_label_set_text_fmt(info, "%s    Ch %u    %d dBm%s", r.security, r.channel,
                                    r.rssi, r.mode ? "" : "    Unsupported");
     }

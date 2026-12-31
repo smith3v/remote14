@@ -176,6 +176,13 @@ bool wifi_scenario()
     store.fail = false;
     CHECK(reboot.put(phone, "replacement", false) == R::Ok);
     CHECK(reboot.connect(1, [](const Profile &, std::string_view k) { return k == "replacement"; }));
+    Profile edited = *reboot.get(1);
+    edited.priority = 16;
+    edited.hidden = true;
+    edited.automatic = false;
+    CHECK(reboot.put(edited, store.keys[1], false) == R::Ok);
+    CHECK(reboot.load() && reboot.get(1) && reboot.get(1)->priority == 16 &&
+          reboot.get(1)->hidden && !reboot.get(1)->automatic && store.keys[1] == "replacement");
     CHECK(reboot.forget(1) && store.keys[1].empty());
     CHECK(reboot.load() && !reboot.get(1));
     CHECK(reboot.put({"Extra", S::Wpa2}, key, false) == R::Ok);
