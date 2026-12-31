@@ -265,11 +265,11 @@ Status execute()
         static const bool available = setup();
         if (!available) {
             if (job == Job::Scan) results.failed = true;
-            return Status::Failed;
+            return Status::Unavailable;
         }
     }
     if (job == Job::AutoStart || job == Job::AutoNext) return auto_step(job == Job::AutoStart);
-    if (job != Job::Scan) auto_join.reset();
+    if (job != Job::Scan && job != Job::Update && job != Job::Forget) auto_join.reset();
     const auto &selection = request.selection;
     const auto &prefs = selection.preferences;
     if (job == Job::Scan) {
@@ -290,11 +290,16 @@ Status execute()
         if (job == Job::Forget) {
             const bool current = active_ssid == p->ssid;
             if (!profiles.forget(slot)) return Status::Storage;
+            auto_join.profiles_changed(profiles);
             if (current) stop();
             return Status::Forgotten;
         }
-        if (job == Job::Update)
-            return profiles.edit(slot, prefs.position, prefs.hidden) ? Status::Updated : Status::Storage;
+        if (job == Job::Update) {
+            const bool updated = profiles.edit(slot, prefs.position, prefs.hidden);
+            // Even a failed edit can rewrite sort keys while spacing them.
+            auto_join.profiles_changed(profiles);
+            return updated ? Status::Updated : Status::Storage;
+        }
         std::string key;
         if (!store.read_key(slot, key)) return Status::Storage;
         const auto status = join(*p, key);

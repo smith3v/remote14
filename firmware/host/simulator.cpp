@@ -452,6 +452,46 @@ void scan_scenario()
     require(reboot.poll_scan(), "Missing boot connection");
     reboot.release(120, 150);
     require(reboot.snapshot().home == 1, "Boot join interrupted Offline scoring");
+
+    linked = false;
+    results.status = wifi::Status::None;
+    View failed_radio(&scanner);
+    failed_radio.start();
+    failed_radio.load_profiles();
+    require(failed_radio.poll_scan() && last == wifi::Job::AutoStart, "Missing startup Auto");
+    failed_radio.press(100, 400);
+    failed_radio.release(100, 400);
+    results.status = wifi::Status::Unavailable;
+    require(failed_radio.poll_scan() && count_labels(root, "Restart to use Wi-Fi"),
+            "Missing permanent station error");
+    const auto stopped = starts;
+    lv_tick_inc(60000);
+    failed_radio.poll_scan();
+    require(starts == stopped, "Auto retried permanent station error");
+
+    results = {};
+    View temporary_link(&scanner);
+    temporary_link.start();
+    auto touch = [&](int x, int y) {
+        temporary_link.press(x, y);
+        temporary_link.release(x, y);
+    };
+    touch(100, 400);
+    require(temporary_link.poll_scan() && last == wifi::Job::Scan, "Missing first scan");
+    results.add(reinterpret_cast<const unsigned char *>("Guest"), "Open", -55, 1,
+                wifi::Security::Open);
+    require(temporary_link.poll_scan(), "Missing scan results");
+    touch(100, 100);
+    touch(165, 425);
+    linked = true;
+    results.status = wifi::Status::Connected;
+    require(last == wifi::Job::Once && temporary_link.poll_scan(), "Missing temporary link");
+    temporary_link.button(Button::Key);
+    touch(100, 400);
+    require(last == wifi::Job::Scan && temporary_link.poll_scan() && count_labels(root, "Off"),
+            "Temporary connection has no Off action after reopening Settings");
+    touch(320, 425);
+    require(last == wifi::Job::Disconnect, "Off did not disconnect the temporary link");
 }
 
 void smoke()

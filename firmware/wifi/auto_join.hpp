@@ -3,11 +3,25 @@
 #include "failover.hpp"
 
 namespace remote14::wifi {
-// Only the station worker touches this state. Reset before editing profiles.
+// Only the station worker touches this state.
 // Track matching saved networks even when the display list is full.
 class AutoJoin {
 public:
     void reset() { *this = {}; }
+
+    void profiles_changed(const Profiles &profiles)
+    {
+        const auto slot = linked();
+        const auto *profile = slot ? profiles.get(*slot) : nullptr;
+        if (!profile || !profile->automatic) {
+            reset();
+            return;
+        }
+        // Profile edits can invalidate borrowed SSID views. Keep the current
+        // attempt and its retry budget while discarding scan observations.
+        begin_scan();
+        stale_ = true;
+    }
 
     // Retry the old station directly. Discover alternatives only when we
     // are about to use them, including hotspots started during the retries.

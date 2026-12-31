@@ -89,6 +89,9 @@ static bool auto_join_scenario(FakeStore &store)
     CHECK(session.next(profiles, 0) == 0);
     session.addressed();
     CHECK(session.linked() == 0 && !session.next(profiles, 30001));
+    CHECK(profiles.edit(1, 1, false));
+    session.profiles_changed(profiles);
+    CHECK(session.linked() == 0);
     session.failed();
     CHECK(!session.needs_scan() && session.next(profiles, 31000) == 0);
     session.failed();
@@ -105,6 +108,7 @@ static bool auto_join_scenario(FakeStore &store)
     session.observe(profiles, {"Venue", S::Wpa2, -30});
     CHECK(!session.next(profiles, 90000)); // no preemption
     session.reset();
+    CHECK(profiles.put({"Phone", S::Wpa3, false, 5}, "synthetic", false) == Result::Ok);
     session.begin_scan();
     session.observe(profiles, {"Phone", S::Wpa2, -20}); // WPA2 alone cannot satisfy WPA3
     session.observe(profiles, {"Venue", S::Open, -25});

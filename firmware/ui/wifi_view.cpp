@@ -10,6 +10,7 @@ using wifi::Status;
 constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
 constexpr Rect more{198, 398, 83, 68}, rescan{365, 398, 110, 68};
 constexpr Rect add{286, 398, 189, 68}, manual{99, 398, 94, 68};
+constexpr Rect nearby_off{286, 398, 74, 68};
 constexpr Rect options{28, 146, 424, 66};
 constexpr Rect up{28, 102, 106, 64}, down{346, 102, 106, 64};
 constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
@@ -40,6 +41,7 @@ const char *message(Status status)
     case Status::Forgotten: return "Profile removed";
     case Status::Disconnected: return "Disconnected";
     case Status::Timeout: return "No IP address. Try again.";
+    case Status::Unavailable: return "Restart to use Wi-Fi";
     case Status::Storage: return "Storage unavailable";
     case Status::Full: return "Remove a saved network first";
     case Status::Downgrade: return "Security downgrade blocked";
@@ -151,7 +153,13 @@ bool View::poll_scan()
             auto_finished_ = lv_tick_get();
             auto_waiting_ = status == Status::Waiting;
         }
-        if (status == Status::Storage || !results_->automatic_count) auto_active_ = false;
+        if (status == Status::Unavailable) {
+            auto_active_ = false;
+            screen_ = Screen::Result;
+        } else if (!results_->automatic_count ||
+                   (status == Status::Storage && (job_ == Job::AutoStart || job_ == Job::AutoNext))) {
+            auto_active_ = false;
+        }
     }
     if (scan_open_) draw();
     else network(network_);
@@ -255,7 +263,8 @@ bool View::scan_tap(int x, int y)
             auto_active_ = true;
             submit(Job::AutoStart);
         }
-    } else if (screen_ == Screen::Nearby && hit(manual)) { clear_draft(); screen_ = Screen::Ssid; }
+    } else if (screen_ == Screen::Nearby && hit(nearby_off)) submit(Job::Disconnect);
+    else if (screen_ == Screen::Nearby && hit(manual)) { clear_draft(); screen_ = Screen::Ssid; }
     else if (hit(saved)) { clear_draft(); offset_ = 0; screen_ = Screen::Saved; }
     else if (hit(more)) {
         const auto count = screen_ == Screen::Saved ? results_->saved_count : results_->count;
@@ -403,6 +412,7 @@ void View::draw_scan()
         else if (results_->automatic_count) button(saved, "Auto");
     } else {
         button(manual, "Manual");
+        if (network_) button(nearby_off, "Off", amber);
         button(rescan, "Rescan", mint);
     }
     if (stored && !results_->storage) { text("Storage unavailable", 192); return; }
