@@ -11,7 +11,10 @@ Never attach it to a new match or mix it with Offline.
 
 ### Settings
 
-Configure Wi-Fi on the handheld. Choose a network, enter its password and
+Auto starts in the background after Offline is ready if any saved network
+allows it. **Off** stops Auto until reboot or manual restart. Settings
+opens saved profiles first. **+ Add network** starts a scan, which also
+starts on entry when no profiles exist. Choose a network, enter its password and
 select **Remember** or **Use once**. Show the result on the touchscreen.
 Keep setup accessible outside play. Connection loss never opens Settings.
 Future BLE pairing will use the same screen for selection and confirmation.

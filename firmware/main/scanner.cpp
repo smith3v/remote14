@@ -1,4 +1,6 @@
 #include "scan.hpp"
+#include "auto_join.hpp"
+#include "esp_timer.h"
 #include "station.hpp"
 #include "nvs_store.hpp"
 #include "esp_efuse.h"
@@ -48,7 +50,11 @@ std::optional<Security> supported(wifi_auth_mode_t mode)
     }
 }
 
-esp_err_t scan()
+NvsStore store;
+Profiles profiles(store);
+AutoJoin auto_join;
+
+esp_err_t scan(bool automatic = false)
 {
     wifi_scan_config_t config{};
     config.scan_type = WIFI_SCAN_TYPE_PASSIVE;
@@ -59,18 +65,19 @@ esp_err_t scan()
     auto err = esp_wifi_scan_start(&config, true);
     uint16_t count = 0;
     if (err == ESP_OK) err = esp_wifi_scan_get_ap_num(&count);
-    for (unsigned i = 0; err == ESP_OK && i < count && results.count < results.rows.size(); ++i) {
+    for (unsigned i = 0; err == ESP_OK && i < count && (automatic || results.count < results.rows.size()); ++i) {
         wifi_ap_record_t ap{};
         err = esp_wifi_scan_get_ap_record(&ap);
-        if (err == ESP_OK)
-            results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, supported(ap.authmode));
+        if (err != ESP_OK) break;
+        const auto mode = supported(ap.authmode);
+        if (!automatic) results.add(ap.ssid, security(ap.authmode), ap.rssi, ap.primary, mode);
+        else if (mode && ap.ssid[0])
+            auto_join.observe(profiles, {reinterpret_cast<const char *>(ap.ssid), *mode, ap.rssi},
+                              ap.authmode == WIFI_AUTH_WPA2_WPA3_PSK);
     }
     esp_wifi_clear_ap_list();
     return err;
 }
-
-NvsStore store;
-Profiles profiles(store);
 
 bool open_profiles()
 {
@@ -87,26 +94,31 @@ bool open_profiles()
     return ok && profiles.load();
 }
 
+std::string active_ssid;
+
 void publish_profiles()
 {
-    results.saved_count = 0;
-    for (Slot slot = 0; slot < saved_limit; ++slot) {
-        auto *p = profiles.get(slot);
-        if (!p) continue;
-        auto &row = results.saved[results.saved_count++];
+    const auto list = profiles.order();
+    results.active = temporary;
+    results.saved_count = list.count;
+    results.automatic_count = list.automatic;
+    for (unsigned i = 0; i < list.count; ++i) {
+        const auto slot = list.slots[i];
+        const auto *p = profiles.get(slot);
+        auto &row = results.saved[i];
         row = {};
         row.identify(p->ssid);
         row.mode = p->security;
         row.security = p->security == Security::Open ? "Open" :
                        p->security == Security::Wpa3 ? "WPA3" : "WPA2";
         row.slot = slot;
-        row.preferences = {p->priority, p->automatic, p->hidden};
+        if (p->ssid == active_ssid) results.active = slot;
+        row.preferences = {list.position(slot), p->hidden};
     }
 }
 
 EventGroupHandle_t events;
 bool initialized = false, running = false;
-std::string active_ssid;
 
 std::atomic<int> disconnect_reason{0};
 
@@ -159,7 +171,7 @@ bool radio()
     return running;
 }
 
-Status join(const Profile &p, std::string_view password)
+Status join(const Profile &p, std::string_view password, unsigned timeout_ms = 16000)
 {
     if (!valid_credentials(p, password)) return Status::Failed;
     stop();
@@ -178,7 +190,7 @@ Status join(const Profile &p, std::string_view password)
     xEventGroupClearBits(events, station::wake);
     disconnect_reason = 0;
     if (err != ESP_OK || esp_wifi_connect() != ESP_OK) return Status::Failed;
-    auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(16000));
+    auto bits = xEventGroupWaitBits(events, station::wake, pdFALSE, pdFALSE, pdMS_TO_TICKS(timeout_ms));
     if (bits & station::disconnected) {
         switch (disconnect_reason.load()) {
         case WIFI_REASON_NO_AP_FOUND: return Status::Missing;
@@ -196,6 +208,45 @@ Status join(const Profile &p, std::string_view password)
     return Status::Connected;
 }
 
+Status auto_step(bool start)
+{
+    if (!results.storage) return Status::Storage;
+    if (start) auto_join.reset();
+    if (auto linked = auto_join.linked()) {
+        if (connected()) {
+            results.attempted = *linked;
+            return Status::Connected;
+        }
+        auto_join.failed();
+    }
+    if (auto_join.needs_scan()) {
+        stop();
+        auto_join.begin_scan();
+        if (results.shutdown_failed || !radio() || scan(true) != ESP_OK) {
+            ESP_LOGW(tag, "auto scan failed");
+            return Status::Waiting;
+        }
+        const auto list = profiles.order();
+        for (Slot i = 0; i < saved_limit; ++i) {
+            if (const auto *p = profiles.get(i))
+                ESP_LOGI(tag, "auto slot=%u order=%u state=%s", i, list.position(i),
+                         auto_join.eligibility(i, *p));
+        }
+    }
+    const auto slot = auto_join.next(profiles, uint32_t(esp_timer_get_time() / 1000));
+    if (!slot) return Status::Waiting;
+    results.attempted = *slot;
+    const auto *p = profiles.get(*slot);
+    std::string key;
+    if (!p || !p->automatic || !store.read_key(*slot, key)) return Status::Storage;
+    ESP_LOGI(tag, "auto join slot=%u order=%u", *slot, profiles.order().position(*slot));
+    const auto status = join(*p, key, 8000);
+    mbedtls_platform_zeroize(key.data(), key.size());
+    if (status == Status::Connected) auto_join.addressed();
+    else auto_join.failed(status == Status::Auth);
+    return status;
+}
+
 struct Request {
     Job job;
     Selection selection;
@@ -205,14 +256,23 @@ Request request{};
 
 Status execute()
 {
-    static const bool available = setup();
-    if (!available) return Status::Failed;
     const auto job = request.job;
+    static const bool storage = open_profiles();
+    results.storage = storage;
+    results.attempted = temporary;
+    if (job == Job::Load) return Status::None;
+    if (job != Job::Update && job != Job::Forget) {
+        static const bool available = setup();
+        if (!available) {
+            if (job == Job::Scan) results.failed = true;
+            return Status::Unavailable;
+        }
+    }
+    if (job == Job::AutoStart || job == Job::AutoNext) return auto_step(job == Job::AutoStart);
+    if (job != Job::Scan && job != Job::Update && job != Job::Forget) auto_join.reset();
     const auto &selection = request.selection;
     const auto &prefs = selection.preferences;
     if (job == Job::Scan) {
-        static const bool storage = open_profiles();
-        results.storage = storage;
         results.count = 0;
         results.rows = {};
         results.failed = !radio() || scan() != ESP_OK;
@@ -230,23 +290,23 @@ Status execute()
         if (job == Job::Forget) {
             const bool current = active_ssid == p->ssid;
             if (!profiles.forget(slot)) return Status::Storage;
+            auto_join.profiles_changed(profiles);
             if (current) stop();
             return Status::Forgotten;
         }
+        if (job == Job::Update) {
+            const bool updated = profiles.edit(slot, prefs.position, prefs.hidden);
+            // Even a failed edit can rewrite sort keys while spacing them.
+            auto_join.profiles_changed(profiles);
+            return updated ? Status::Updated : Status::Storage;
+        }
         std::string key;
         if (!store.read_key(slot, key)) return Status::Storage;
-        Status status;
-        if (job == Job::Update) {
-            Profile edited{p->ssid, p->security, prefs.hidden, prefs.priority, prefs.automatic};
-            status = profiles.put(edited, key, false, true) == Result::Ok
-                ? Status::Updated : Status::Storage;
-        } else {
-            status = join(*p, key);
-        }
+        const auto status = join(*p, key);
         mbedtls_platform_zeroize(key.data(), key.size());
         return status;
     }
-    Profile p{selection.ssid, selection.security, prefs.hidden, prefs.priority, prefs.automatic};
+    Profile p{selection.ssid, selection.security, prefs.hidden, 0, true};
     bool replacing = false;
     for (Slot slot = 0; slot < saved_limit; ++slot) {
         auto *old = profiles.get(slot);
@@ -263,8 +323,10 @@ Status execute()
     auto status = join(p, request.password);
     if (status != Status::Connected || job == Job::Once) return status;
     // Do not change the stored password until the station has received an IP.
-    return profiles.put(p, request.password, false, p.security == Security::Open) == Result::Ok
-        ? Status::Saved : Status::NotSaved;
+    const bool approved = p.security == Security::Open;
+    const auto saved = replacing ? profiles.put(p, request.password, false, approved)
+                                 : profiles.append(p, request.password, approved);
+    return saved == Result::Ok ? Status::Saved : Status::NotSaved;
 }
 
 void worker(void *)

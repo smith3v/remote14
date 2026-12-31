@@ -109,7 +109,8 @@ void View::draw()
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) title = "Wi-Fi demo";
 #endif
-    if (scan_open_) title = "Wi-Fi";
+    if (scan_open_) title = screen_ == Screen::Saved ? "Saved" :
+                            screen_ == Screen::Nearby ? "Nearby" : "Wi-Fi";
     label(root, title, mint,
           &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 20, 20);
     wifi_ = label(root, "", muted, LV_FONT_DEFAULT, LV_ALIGN_TOP_MID, 0, 26);
@@ -182,7 +183,14 @@ void View::power(Power source, unsigned percent)
 void View::network(bool available)
 {
     network_ = available;
-    if (scanning_) return lv_label_set_text(wifi_, job_ == wifi::Job::Scan ? "Scanning..." : "Working...");
+    if (scanning_ && job_ == wifi::Job::Scan) return lv_label_set_text(wifi_, "Scanning...");
+    if (auto_active_) {
+        const char *state = auto_stopping_ ? "Stopping..." : scanning_ ? "Connecting..." :
+            available ? "Auto connected" :
+            auto_waiting_ ? "Auto: wait 30s" : "Auto waiting";
+        return lv_label_set_text(wifi_, state);
+    }
+    if (scanning_) return lv_label_set_text(wifi_, "Working...");
     if (results_ && results_->shutdown_failed) return lv_label_set_text(wifi_, "Radio error");
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) return lv_label_set_text(wifi_, available ? "Connected" : "Disconnected");

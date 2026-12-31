@@ -1,5 +1,6 @@
-#include "failover.hpp"
+#include "auto_join.hpp"
 #include "station.hpp"
+#include "profile_record.hpp"
 #include <cstdio>
 
 using namespace remote14::wifi;
@@ -9,7 +10,7 @@ struct FakeStore : Store {
     std::array<std::optional<Profile>, saved_limit> records{};
     std::array<std::string, saved_limit> keys{};
     bool fail = false;
-    unsigned writes = 0;
+    unsigned writes = 0, fail_at = 0;
     bool read(Slot i, std::optional<Profile> &out) override
     {
         if (fail || i >= saved_limit) return false;
@@ -19,7 +20,7 @@ struct FakeStore : Store {
     bool write(Slot i, const Profile &p, std::string_view key) override
     {
         if (fail || i >= saved_limit) return false;
-        ++writes;
+        if (++writes == fail_at) return false;
         records[i] = p;
         keys[i] = key;
         return true;
@@ -72,12 +73,109 @@ static bool station_scenario()
     return true;
 }
 
+static bool auto_join_scenario(FakeStore &store)
+{
+    using S = Security;
+    Profiles profiles(store);
+    CHECK(profiles.load());
+    AutoJoin session;
+    CHECK(session.needs_scan());
+    session.begin_scan();
+    // The strongest APs need not include the preferred saved network.
+    for (unsigned i = 0; i < 20; ++i) session.observe(profiles, {"Other", S::Open, -20});
+    session.observe(profiles, {"Guest", S::Open, -20}); // manual only
+    session.observe(profiles, {"Phone", S::Wpa3, -45});
+    session.observe(profiles, {"Venue", S::Wpa2, -80});
+    CHECK(session.next(profiles, 0) == 0);
+    session.addressed();
+    CHECK(session.linked() == 0 && !session.next(profiles, 30001));
+    CHECK(profiles.edit(1, 1, false));
+    session.profiles_changed(profiles);
+    CHECK(session.linked() == 0);
+    session.failed();
+    CHECK(!session.needs_scan() && session.next(profiles, 31000) == 0);
+    session.failed();
+    CHECK(!session.needs_scan() && session.next(profiles, 32000) == 0);
+    session.failed();
+    CHECK(session.needs_scan());
+    session.begin_scan();
+    // The hotspot starts during the retries and advertises WPA2/WPA3.
+    session.observe(profiles, {"Phone", S::Wpa2, -45}, true);
+    session.observe(profiles, {"Venue", S::Wpa2, -25});
+    CHECK(!session.needs_scan() && session.next(profiles, 33000) == 1);
+    CHECK(profiles.get(1)->security == S::Wpa3);
+    session.addressed();
+    session.observe(profiles, {"Venue", S::Wpa2, -30});
+    CHECK(!session.next(profiles, 90000)); // no preemption
+    session.reset();
+    CHECK(profiles.put({"Phone", S::Wpa3, false, 5}, "synthetic", false) == Result::Ok);
+    session.begin_scan();
+    session.observe(profiles, {"Phone", S::Wpa2, -20}); // WPA2 alone cannot satisfy WPA3
+    session.observe(profiles, {"Venue", S::Open, -25});
+    session.observe(profiles, {"Guest", S::Open, -20});
+    CHECK(!session.next(profiles, 100000));
+    session.observe(profiles, {"Venue", S::Wpa2, -45});
+    CHECK(!session.next(profiles, 129999));
+    CHECK(session.next(profiles, 130000) == 0);
+    session.failed(true);
+    CHECK(!session.linked() && !session.next(profiles, 131000));
+    session.reset();
+    CHECK(profiles.put({"Hidden", S::Wpa2, true, 1}, "synthetic", false) == Result::Ok);
+    CHECK(session.next(profiles, 0) == 3);
+    session.reset();
+    CHECK(profiles.forget(3));
+    return true;
+}
+
+static bool order_scenario(FakeStore &store)
+{
+    using S = Security;
+    Profiles p(store);
+    CHECK(p.load());
+    CHECK(!stored_automatic(S::Open, 3, 0)); // Legacy profile
+    CHECK(!stored_automatic(S::Open, 1, open_auto_approval));
+    CHECK(stored_automatic(S::Open, 2, open_auto_approval));
+    CHECK(stored_automatic(S::Wpa2, 2, 'x'));
+    CHECK(p.append({"Public", S::Open}, "", false) == Result::ApprovalRequired);
+    CHECK(p.append({"Public", S::Open}, "", true) == Result::Ok);
+    const Signal open{"Public", S::Open, -40};
+    CHECK(p.load() && p.order().automatic == 0 && !p.next(&open, 1, 0));
+    CHECK(p.edit(0, 1, false) && p.load() && p.next(&open, 1, 0) == 0);
+    CHECK(p.edit(0, 0, false) && p.load() && !p.next(&open, 1, 0));
+    CHECK(p.forget(0));
+    for (Slot i = 0; i < saved_limit; ++i)
+        CHECK(p.put({std::to_string(i), S::Wpa2, true, i == 2 ? 2u : 1u, i != 1},
+                    "synthetic" + std::to_string(i), false) == Result::Ok);
+    // Existing ties keep their original slot order. No migration on read.
+    auto list = p.order();
+    CHECK(list.count == 16 && list.automatic == 15 && list.slots[0] == 2 &&
+          list.slots[1] == 0 && list.slots[15] == 1 && list.position(1) == 0);
+    CHECK(!p.edit(0, 16, true) && !p.edit(temporary, 1, true));
+    // Interrupt a move between tied keys and reload the partially spaced list.
+    store.fail_at = store.writes + 4;
+    CHECK(!p.edit(15, 3, true) && p.load() && p.order().slots == list.slots);
+    CHECK(p.edit(15, 3, true) && p.load() && p.order().position(15) == 3);
+    CHECK(p.edit(15, 1, true) && p.load() && p.next(nullptr, 0, 0) == 15);
+    CHECK(p.edit(15, 0, false) && p.load() && !p.get(15)->automatic && !p.get(15)->hidden);
+    CHECK(p.next(nullptr, 0, 0) == 2 && p.order().position(0) == 2);
+    CHECK(p.edit(1, 15, true) && p.order().position(1) == 15);
+    CHECK(p.edit(2, 15, true) && p.order().position(2) == 15);
+    CHECK(p.forget(0) && p.append({"New", S::Wpa2, true}, "new-password", false) == Result::Ok);
+    CHECK(p.load() && p.order().position(0) == 15 && store.keys[0] == "new-password");
+    for (Slot i = 1; i < saved_limit; ++i)
+        CHECK(store.keys[i] == "synthetic" + std::to_string(i));
+    for (Slot i = 0; i < saved_limit; ++i) CHECK(p.forget(i));
+    store.writes = store.fail_at = 0;
+    return true;
+}
+
 bool wifi_scenario()
 {
     CHECK(station_scenario());
     using S = Security;
     using R = Result;
     static FakeStore store;
+    CHECK(order_scenario(store));
     constexpr auto key = "synthetic";
     const Profile venue{"Venue", S::Wpa2, false, 10};
     const Profile phone{"Phone", S::Wpa3, false, 5};
@@ -162,6 +260,7 @@ bool wifi_scenario()
             return v.ssid == "Borrowed" && k == "temporary";
         }));
     }
+    CHECK(auto_join_scenario(store));
     Profiles reboot(store);
     store.fail = true;
     CHECK(!reboot.load() && !reboot.get(0));

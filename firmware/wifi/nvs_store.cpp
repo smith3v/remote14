@@ -1,4 +1,5 @@
 #include "nvs_store.hpp"
+#include "profile_record.hpp"
 #include <cstring>
 #include "mbedtls/platform_util.h"
 
@@ -53,7 +54,7 @@ bool NvsStore::fetch(Slot i, std::optional<Profile> &out, std::string *key)
     unsigned priority = 0;
     for (unsigned j = 0; j < 4; ++j) priority |= unsigned(r.priority[j]) << (8 * j);
     out = Profile{std::string(r.name, r.name_size), Security(r.security),
-                  bool(r.flags & 1), priority, bool(r.flags & 2)};
+                  bool(r.flags & 1), priority, stored_automatic(Security(r.security), r.flags, r.key[0])};
     if (key) key->assign(r.key, r.key_size);
     return true;
 }
@@ -82,6 +83,7 @@ bool NvsStore::write(Slot i, const Profile &p, std::string_view key)
     r.key_size = key.size();
     memcpy(r.name, p.ssid.data(), r.name_size);
     if (!key.empty()) memcpy(r.key, key.data(), r.key_size);
+    else if (p.security == Security::Open && p.automatic) r.key[0] = open_auto_approval;
     const char name[] = {slots[i], 0};
     return nvs_set_blob(handle_, name, &r, sizeof(r)) == ESP_OK && nvs_commit(handle_) == ESP_OK;
 }

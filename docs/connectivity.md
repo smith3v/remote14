@@ -6,8 +6,11 @@
 
 1. Open **Settings** on Remote14. Keep Offline immediately available on a
    fresh device. Never interrupt scoring to ask for network settings.
-2. Select a 2.4 GHz network from the scan. For a hidden or absent network,
-   tap **Add**, enter the SSID and select security and visibility.
+2. Settings opens **Saved** without a new scan when profiles exist. A check
+   marks the connected network. Tap **+ Add network** to scan nearby 2.4 GHz
+   networks. With no saved profiles the scan starts on entry. Tap **Manual**
+   to enter an absent or hidden SSID and select security and visibility.
+   **Back** from Nearby returns to Saved when profiles exist.
 3. Enter the password on the handheld. Mask it and suppress touch traces
    during entry. Require explicit approval for open networks. Choose
    **Remember** or **Use once**. Clear draft credentials on cancellation or
@@ -22,10 +25,14 @@ and select it on Remote14. Setup requires no companion device.
 
 ## Network profiles
 
-Keep up to 16 saved profiles. Under **Saved** select a network and open
-**Preferences** to change priority (1–16, higher first), Auto-connect or
-network visibility (**Visible** or **Hidden**). Save changes without interrupting
-the connection. Store saved credentials in encrypted NVS. **Use once** keeps
+Keep up to 16 saved profiles. **Saved** shows automatic networks in connection
+order, starting at 1. Manual networks appear last without numbers. Open
+**Preferences** to move a network up or down, toggle Auto-connect or change
+visibility (**Visible** or **Hidden**). New and re-enabled automatic profiles
+start at the end of the numbered list. Saving shifts the other positions
+without interrupting the connection.
+
+Store saved credentials in encrypted NVS. **Use once** keeps
 credentials in RAM only, including the Wi-Fi driver
 configuration. **Forget** clears saved credentials. Allow manual network
 selection, signal inspection and deletion from the device.
@@ -36,12 +43,22 @@ joins available without provisioning. See the [firmware guide](../firmware/READM
 for compatibility and the development board trust boundary.
 
 A typical order is home, a known venue, the operator's phone, then a borrowed
-hotspot. Join an open network only after explicit selection or prior approval
-for automatic use. Never downgrade a protected profile to an open one.
+hotspot. Saving an open network leaves it manual. For unattended joins,
+explicitly select **Auto-connect to open Wi-Fi → On** and save. Treat older
+open profiles as manual until the owner opts in. Never downgrade a protected profile to an open one.
+
+## Start automatic selection
+
+Show Offline first, then load profiles in a worker. If any saved profile
+allows Auto-connect, start **Auto** in the background on every boot.
+Otherwise leave the radio off. Never open Settings automatically.
+**Back** leaves Auto running during scoring. **Off** disconnects after any
+pending attempt and stops Auto until the next boot or a tap on **Auto**.
+A manual join, including **Use once**, takes over from Auto for this session.
 
 ## Decide whether a network works
 
-- Try eligible visible profiles by priority. Probe configured hidden networks
+- Try eligible visible profiles in list order. Probe configured hidden networks
   separately. Check association, IP acquisition and a known Dash14 response
   over verified HTTPS. A successful Wi-Fi association alone proves little.
 - A venue login page or redirect means **Login required**. Skip that network

@@ -204,11 +204,16 @@ void scan_scenario()
         require(found == 2, "Wrong Wi-Fi choice highlight");
     };
     require(!starts, "Unexpected scan on boot");
+    device.load_profiles();
+    ready = true;
+    require(device.poll_scan() && starts == 1 && last == wifi::Job::Load,
+            "Empty device started radio on boot");
+    ready = false;
     tap(100, 400);
-    require(starts == 1 && count_labels(root, "Scanning..."), "Scan did not start");
+    require(starts == 2 && count_labels(root, "Scanning..."), "Scan did not start");
     tap(90, 425);
     tap(100, 400);
-    require(starts == 1 && !device.poll_scan(), "Duplicate scan");
+    require(starts == 2 && !device.poll_scan(), "Duplicate scan");
     const unsigned char hidden[] = {0};
     const unsigned char first[] = "Court";
     const unsigned char unsafe[] = {'A', 10, 255, 0};
@@ -227,31 +232,70 @@ void scan_scenario()
     results.storage = true;
     tap(100, 100);
     tap(360, 430);
-    require(starts == 1, "Short key submitted");
+    require(starts == 2, "Short key submitted");
     for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
     require(!count_labels(root, "12345678"), "Password echoed");
     tap(360, 430);
     require(last == wifi::Job::Remember && !std::strcmp(selected.ssid, "Court"), "Missing save request");
     results.status = wifi::Status::Saved;
-    results.saved_count = 1;
+    results.saved_count = 3;
+    results.automatic_count = 2;
+    results.saved[1] = results.rows[0];
+    results.saved[1].preferences.position = 2;
+    results.saved[2] = results.rows[0];
+    results.saved[2].mode = wifi::Security::Open;
+    results.saved[2].security = "Open";
     results.saved[0] = results.rows[0];
-    results.saved[0].slot = 7;
+    results.active = results.saved[0].slot = 7;
+    results.saved[0].preferences.position = 1;
     linked = true;
     require(device.poll_scan() && count_labels(root, "Joined and saved"), "Missing save result");
     tap(150, 425);
+    const auto saved_starts = starts;
+    tap(50, 425);
+    tap(100, 400);
+    require(starts == saved_starts && count_labels(root, "+ Add network") &&
+            count_labels(root, LV_SYMBOL_OK) == 1, "Saved must open without a scan and show the link");
+    tap(350, 425);
+    require(last == wifi::Job::Scan && device.poll_scan() && count_labels(root, "Manual"),
+            "Add network should scan");
+    tap(50, 425);
+    require(starts == saved_starts + 1 && count_labels(root, "1.") && count_labels(root, "2.") && !count_labels(root, "3.") &&
+            count_labels(root, "Open   Manual") && count_labels(root, LV_SYMBOL_PAUSE) == 1,
+            "Missing connection order or manual indicator");
+    tap(350, 425);
+    tap(50, 425);
+    require(device.poll_scan() && device.in_settings() && count_labels(root, "+ Add network")
+            && starts == saved_starts + 2, "Back during search must return to Saved");
+    tap(100, 265);
+    tap(220, 170);
+    require(count_labels(root, "Manual only") && count_labels(root, "Auto-connect to open Wi-Fi"),
+            "Open network must require an explicit Auto preference");
+    check_choice("Off", "On");
+    tap(120, 245);
+    require(count_labels(root, "3 of 3"), "Manual network should append");
+    tap(50, 425);
+    tap(50, 425);
     tap(100, 100);
     tap(220, 170);
+    require(count_labels(root, "1 of 2") && !count_labels(root, LV_SYMBOL_UP), "Order start");
     check_choice("On", "Off");
     check_choice("Visible", "Hidden");
     tap(410, 135);
+    require(count_labels(root, "2 of 2") && !count_labels(root, LV_SYMBOL_DOWN), "Order end");
+    tap(70, 135);
+    require(count_labels(root, "1 of 2"), "Move up");
     tap(350, 245);
+    require(count_labels(root, "Manual only"), "Manual rank visible");
+    tap(120, 245);
+    require(count_labels(root, "2 of 2"), "Re-enable at end");
     tap(350, 245);
     tap(350, 345);
     check_choice("Off", "On");
     check_choice("Hidden", "Visible");
     tap(370, 430);
     require(last == wifi::Job::Update && selected.slot == 7 &&
-            selected.preferences.priority == 2 && !selected.preferences.automatic &&
+            selected.preferences.position == 0 &&
             selected.preferences.hidden, "Profile edit did not preserve slot or preferences");
     results.status = wifi::Status::Updated;
     require(device.poll_scan() && count_labels(root, "Settings saved"), "Missing edit result");
@@ -266,13 +310,17 @@ void scan_scenario()
     tap(220, 340);
     require(last == wifi::Job::Forget && device.poll_scan(), "Missing forget request");
     tap(50, 425);
+    tap(350, 425);
     results.rows[0].mode = wifi::Security::Open;
+    require(device.poll_scan(), "Missing add scan");
     tap(100, 100);
     require(count_labels(root, "Join an unencrypted network?"), "Open approval missing");
     tap(165, 425);
     require(last == wifi::Job::Once && device.poll_scan(), "Open join");
     tap(50, 425);
-    tap(315, 425);
+    tap(350, 425);
+    require(device.poll_scan(), "Manual entry scan");
+    tap(150, 425);
     tap(360, 430);
     require(count_labels(root, "Enter network name (SSID)"), "Empty SSID accepted");
     tap(25, 130);
@@ -303,22 +351,61 @@ void scan_scenario()
     require(device.poll_scan() && count_labels(root, "Retry"), "Authentication retry");
     lv_tick_inc(120000);
     device.poll_scan();
-    require(!count_labels(root, "Retry") && count_labels(root, "Add"), "Retry draft expired");
-    tap(315, 425);
+    require(!count_labels(root, "Retry") && count_labels(root, "+ Add network"), "Retry draft expired");
+    tap(350, 425);
+    require(device.poll_scan(), "Missing scan after timeout");
+    tap(150, 425);
     tap(25, 130);
     tap(360, 430);
     tap(50, 210);
     tap(360, 430);
     require(count_labels(root, "Join an unencrypted network?"), "Manual open approval");
     tap(50, 425);
-    tap(315, 425);
+    tap(150, 425);
     tap(25, 130);
     tap(360, 430);
     tap(360, 430);
     for (int i = 0; i < 8; ++i) tap(25 + 47 * i, 130);
     lv_tick_inc(120000);
     device.poll_scan();
-    require(count_labels(root, "Add"), "Keyboard draft expired");
+    require(count_labels(root, "+ Add network"), "Keyboard draft expired");
+    require(count_labels(root, "Auto"), "No automatic connection action");
+    tap(150, 425);
+    require(last == wifi::Job::AutoStart, "Auto did not start");
+    results.status = wifi::Status::Waiting;
+    require(device.poll_scan() && count_labels(root, "Auto: wait 30s"), "Missing backoff");
+    const auto waiting = starts;
+    tap(50, 425);
+    lv_tick_inc(29999);
+    device.poll_scan();
+    require(!device.in_settings() && starts == waiting, "Backoff ended early");
+    lv_tick_inc(1);
+    device.poll_scan();
+    require(starts == waiting + 1 && last == wifi::Job::AutoStart, "Missing automatic rescan");
+    linked = true;
+    results.status = wifi::Status::Connected;
+    require(device.poll_scan() && count_labels(root, "Auto connected"), "Auto link missing");
+    lv_tick_inc(60000);
+    device.poll_scan();
+    require(starts == waiting + 1, "Working network interrupted");
+    linked = false;
+    device.poll_scan();
+    require(last == wifi::Job::AutoNext, "Lost link ignored");
+    tap(100, 400);
+    tap(200, 345);
+    require(count_labels(root, "Stopping after this attempt"), "Off while joining");
+    linked = true;
+    require(device.poll_scan() && last == wifi::Job::Disconnect, "Late join overrode Off");
+    linked = false;
+    results.status = wifi::Status::Disconnected;
+    require(device.poll_scan(), "Missing disconnect");
+    lv_tick_inc(60000);
+    device.poll_scan();
+    require(last == wifi::Job::Disconnect, "Auto resumed after Off");
+    tap(50, 425);
+    tap(50, 425);
+    tap(100, 400);
+    require(last == wifi::Job::Disconnect && count_labels(root, "Auto"), "Settings restarted Auto");
     start_ok = false;
     tap(390, 425);
     require(count_labels(root, "Scan failed"), "Missing worker failure");
@@ -336,6 +423,75 @@ void scan_scenario()
     require(device.poll_scan(), "Missing background completion");
     device.release(120, 150);
     require(device.snapshot().home == 1, "Late scan interrupted scoring");
+
+    results = {};
+    results.storage = true;
+    results.saved_count = 1;
+    results.saved[0].mode = wifi::Security::Wpa2;
+    results.saved[0].slot = 3;
+    View manual_only(&scanner);
+    manual_only.start();
+    manual_only.load_profiles();
+    require(manual_only.poll_scan() && last == wifi::Job::Load, "Manual profile started Auto");
+    manual_only.press(100, 400);
+    manual_only.release(100, 400);
+    require(last == wifi::Job::Load && count_labels(root, LV_SYMBOL_PAUSE) &&
+            !count_labels(root, "Auto"), "Manual-only settings started a scan");
+
+    results.automatic_count = results.saved[0].preferences.position = 1;
+    View reboot(&scanner);
+    reboot.start();
+    reboot.load_profiles();
+    reboot.button(Button::Key);
+    reboot.press(120, 150);
+    require(reboot.poll_scan() && last == wifi::Job::AutoStart && !reboot.in_settings(),
+            "Boot did not start Auto in the background");
+    linked = true;
+    results.active = 3;
+    results.status = wifi::Status::Connected;
+    require(reboot.poll_scan(), "Missing boot connection");
+    reboot.release(120, 150);
+    require(reboot.snapshot().home == 1, "Boot join interrupted Offline scoring");
+
+    linked = false;
+    results.status = wifi::Status::None;
+    View failed_radio(&scanner);
+    failed_radio.start();
+    failed_radio.load_profiles();
+    require(failed_radio.poll_scan() && last == wifi::Job::AutoStart, "Missing startup Auto");
+    failed_radio.press(100, 400);
+    failed_radio.release(100, 400);
+    results.status = wifi::Status::Unavailable;
+    require(failed_radio.poll_scan() && count_labels(root, "Restart to use Wi-Fi"),
+            "Missing permanent station error");
+    const auto stopped = starts;
+    lv_tick_inc(60000);
+    failed_radio.poll_scan();
+    require(starts == stopped, "Auto retried permanent station error");
+
+    results = {};
+    View temporary_link(&scanner);
+    temporary_link.start();
+    auto touch = [&](int x, int y) {
+        temporary_link.press(x, y);
+        temporary_link.release(x, y);
+    };
+    touch(100, 400);
+    require(temporary_link.poll_scan() && last == wifi::Job::Scan, "Missing first scan");
+    results.add(reinterpret_cast<const unsigned char *>("Guest"), "Open", -55, 1,
+                wifi::Security::Open);
+    require(temporary_link.poll_scan(), "Missing scan results");
+    touch(100, 100);
+    touch(165, 425);
+    linked = true;
+    results.status = wifi::Status::Connected;
+    require(last == wifi::Job::Once && temporary_link.poll_scan(), "Missing temporary link");
+    temporary_link.button(Button::Key);
+    touch(100, 400);
+    require(last == wifi::Job::Scan && temporary_link.poll_scan() && count_labels(root, "Off"),
+            "Temporary connection has no Off action after reopening Settings");
+    touch(320, 425);
+    require(last == wifi::Job::Disconnect, "Off did not disconnect the temporary link");
 }
 
 void smoke()
