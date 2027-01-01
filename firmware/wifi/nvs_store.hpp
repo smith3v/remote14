@@ -13,7 +13,8 @@ public:
     bool erase(Slot) override;
     bool read_key(Slot, std::string &) override;
     bool save(std::string_view origin, std::string_view name, std::string_view token) override;
-    bool paired_settings(dash14::PairSettings &);
+    bool paired_settings(dash14::PairSettings &, dash14::Credential *token = nullptr);
+    bool clear_pairing();
     bool seeded(bool &done);
     bool mark_seeded();
 

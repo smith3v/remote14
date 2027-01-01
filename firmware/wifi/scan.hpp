@@ -4,11 +4,12 @@
 #include "../dash14/pairing.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load, PairBegin, PairComplete, PairCancel };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load, PairBegin, PairComplete, PairCancel, PairDeviceInfo, PairUnpair };
 
 constexpr bool pairing_job(Job job)
 {
-    return job == Job::PairBegin || job == Job::PairComplete || job == Job::PairCancel;
+    return job == Job::PairBegin || job == Job::PairComplete || job == Job::PairCancel ||
+           job == Job::PairDeviceInfo || job == Job::PairUnpair;
 }
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
                     Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting, Unavailable,
@@ -55,6 +56,7 @@ struct ScanResults {
     Slot attempted = temporary, active = temporary;
 
     dash14::PairSettings paired{};
+    dash14::DeviceAccess device_access{};
     dash14::PairStatus pairing = dash14::PairStatus::Idle;
     char pair_code[dash14::PairCode{}.size() + 1]{};
     uint32_t pair_started = 0;

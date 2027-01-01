@@ -47,6 +47,39 @@ JsonObject decode(const HttpResponse &response)
 }
 }
 
+DeviceAccess request_device_access(std::string_view origin, const Credential &token, bool unpair)
+{
+    char authorization[72] = "Bearer ";
+    memcpy(authorization + 7, token.data(), token.size());
+    const auto url = std::string(origin) + (unpair ? "/api/v1/control/unpair" : "/api/v1/control/device");
+    const auto response = request_https(url.c_str(), unpair ? "{}" : nullptr, authorization);
+    mbedtls_platform_zeroize(authorization, sizeof(authorization));
+    if (response.status != 200 && response.status != 401) return {DeviceStatus::Retry};
+
+    const auto parsed = decode(response);
+    if (!cJSON_IsObject(parsed.root)) return {DeviceStatus::Retry};
+    if (response.status == 401) {
+        const auto *error = cJSON_GetObjectItemCaseSensitive(parsed.root, "error");
+        return {cJSON_IsString(error) && std::string_view(error->valuestring) == "invalid_credentials"
+                    ? DeviceStatus::Revoked : DeviceStatus::Retry};
+    }
+    if (unpair) {
+        const auto *revoked = cJSON_GetObjectItemCaseSensitive(parsed.root, "unpaired");
+        const auto *notified = cJSON_GetObjectItemCaseSensitive(parsed.root, "notified");
+        if (!cJSON_IsTrue(revoked) || !cJSON_IsBool(notified)) return {DeviceStatus::Retry};
+        return {cJSON_IsTrue(notified) ? DeviceStatus::Unpaired : DeviceStatus::NoticeFailed};
+    }
+    const auto *id = cJSON_GetObjectItemCaseSensitive(parsed.root, "id");
+    if (!cJSON_IsString(id)) return {DeviceStatus::Retry};
+    const std::string_view value(id->valuestring);
+    DeviceAccess access{DeviceStatus::Ready};
+    if (value.empty() || value.size() >= sizeof(access.id) || value.front() == '0' ||
+        value.find_first_not_of("0123456789") != std::string_view::npos)
+        return {DeviceStatus::Retry};
+    memcpy(access.id, value.data(), value.size());
+    return access;
+}
+
 int HttpsPairTransport::begin(std::string_view origin, std::string_view name,
                               PairCode &code, Credential &secret)
 {

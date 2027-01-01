@@ -3,6 +3,8 @@
 #include "../dash14/pairing.hpp"
 
 namespace remote14::dash14 {
+DeviceAccess request_device_access(std::string_view origin, const Credential &token, bool unpair);
+
 class HttpsPairTransport final : public PairTransport {
 public:
     int begin(std::string_view origin, std::string_view name,

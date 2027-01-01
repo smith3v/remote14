@@ -65,7 +65,7 @@ HttpResponse::~HttpResponse()
     mbedtls_platform_zeroize(body, sizeof(body));
 }
 
-HttpResponse request_https(const char *url, const char *json)
+HttpResponse request_https(const char *url, const char *json, const char *authorization)
 {
     HttpResponse response;
     if (strncmp(url, "https://", 8) != 0) return response;
@@ -84,6 +84,10 @@ HttpResponse request_https(const char *url, const char *json)
     config.user_data = &response;
     auto client = esp_http_client_init(&config);
     if (!client) return response;
+    if (authorization && esp_http_client_set_header(client, "Authorization", authorization) != ESP_OK) {
+        esp_http_client_cleanup(client);
+        return response;
+    }
     if (json && (esp_http_client_set_method(client, HTTP_METHOD_POST) != ESP_OK ||
                  esp_http_client_set_header(client, "Content-Type", "application/json") != ESP_OK ||
                  esp_http_client_set_post_field(client, json, int(strlen(json))) != ESP_OK)) {

@@ -106,7 +106,16 @@ Bind credentials and queued operations to the original instance. Changing
 servers requires fresh pairing. Resolve outstanding work before switching,
 and never send it to the new host. Forgetting a Wi-Fi profile leaves server
 pairing intact. Disconnecting from a match leaves the device paired.
-Revocation removes future control rights.
+To remove a pairing, open **Settings → Dash14 pairing**. The screen shows
+the command **/unpair ID** for the paired bot. If it cannot look up the ID,
+use **/devices** in the bot to find it.
+
+Choose **Unpair device → Unpair** to send the same revocation from the
+handheld. Dash14 revokes the paired credential, releases any active control
+and sends a private notice to the device owner. The handheld clears its
+local credential once the server confirms the revocation or reports that
+the credential is already invalid. If the device is offline, retry once
+Wi-Fi is available.
 
 The firmware uses public certificate authorities and waits for SNTP on a
 cold boot. Test a fresh device with no clock, an expired certificate and a

@@ -273,11 +273,43 @@ Request request{};
 dash14::Pairing pairing;
 dash14::HttpsPairTransport pair_transport;
 
+void device_step(bool unpair)
+{
+    using dash14::DeviceStatus;
+    results.device_access = {};
+    if (!results.storage) {
+        results.device_access.status = DeviceStatus::StorageFailed;
+        return;
+    }
+    if (!connected()) {
+        results.device_access.status = DeviceStatus::NoNetwork;
+        return;
+    }
+
+    dash14::PairSettings paired;
+    dash14::Credential token{};
+    if (store.paired_settings(paired, &token))
+        results.device_access = dash14::request_device_access(paired.origin, token, unpair);
+    else results.device_access.status = DeviceStatus::StorageFailed;
+    mbedtls_platform_zeroize(token.data(), token.size());
+
+    const auto status = results.device_access.status;
+    if (unpair && (status == DeviceStatus::Revoked || status == DeviceStatus::Unpaired ||
+                   status == DeviceStatus::NoticeFailed)) {
+        if (store.clear_pairing()) results.paired = {};
+        else results.device_access.status = DeviceStatus::StorageFailed;
+    }
+}
+
 Status pair_step(Job job)
 {
     const auto now = uint32_t(esp_timer_get_time() / 1000);
     using dash14::PairStatus;
-    if (job == Job::PairCancel) {
+    if (job == Job::PairDeviceInfo || job == Job::PairUnpair) {
+        pairing.cancel();
+        device_step(job == Job::PairUnpair);
+        results.pairing = PairStatus::Idle;
+    } else if (job == Job::PairCancel) {
         pairing.cancel();
         results.pairing = PairStatus::Idle;
     } else if (job == Job::PairBegin) {
@@ -295,8 +327,10 @@ Status pair_step(Job job)
     memset(results.pair_code, 0, sizeof(results.pair_code));
     const auto code = pairing.code(uint32_t(esp_timer_get_time() / 1000));
     if (!code.empty()) memcpy(results.pair_code, code.data(), code.size());
-    if (results.pairing == PairStatus::Paired)
+    if (results.pairing == PairStatus::Paired) {
+        results.device_access = {};
         store.paired_settings(results.paired);
+    }
     return Status::None;
 }
 
