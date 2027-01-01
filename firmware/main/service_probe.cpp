@@ -35,7 +35,7 @@ bool sync_clock()
 struct Response {
     char body[96]{};
     size_t size = 0;
-    bool overflow = false, json = false, html = false;
+    bool overflow = false, json = false;
 };
 
 bool media_type(const char *value, std::string_view type)
@@ -50,7 +50,6 @@ esp_err_t on_event(esp_http_client_event_t *event)
     if (event->event_id == HTTP_EVENT_ON_HEADER &&
         strcasecmp(event->header_key, "Content-Type") == 0) {
         response.json = media_type(event->header_value, "application/json");
-        response.html = media_type(event->header_value, "text/html");
     }
     if (event->event_id == HTTP_EVENT_ON_DATA && event->data_len > 0) {
         const auto size = size_t(event->data_len);
@@ -97,9 +96,8 @@ Status probe_service()
     if (flags) return Status::ServiceCertificate;
     const std::string_view body = complete && !response.overflow
         ? std::string_view(response.body, response.size) : std::string_view{};
-    switch (classify_probe(status, response.json, response.html, body)) {
+    switch (classify_probe(status, response.json, body)) {
     case Outcome::Healthy: return Status::ServiceReady;
-    case Outcome::Portal: return Status::ServicePortal;
     case Outcome::Unauthorized: return Status::ServiceDenied;
     default: return Status::ServiceUnavailable;
     }

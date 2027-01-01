@@ -6,7 +6,7 @@ namespace remote14::wifi {
 enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load };
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
                     Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting, Unavailable,
-                    ServiceReady, ServicePortal, ServiceCertificate, ServiceDenied,
+                    ServiceReady, ServiceCertificate, ServiceDenied,
                     ServiceUnavailable, ServiceClock };
 
 struct Preferences {

@@ -253,25 +253,11 @@ Status auto_step(bool start)
         auto_join.failed();
         return Status::Failed;
     }
-    switch (service) {
-    case Status::ServiceCertificate:
-        auto_join.report(Outcome::CertificateError);
-        break;
-    case Status::ServiceDenied:
-        auto_join.report(Outcome::Unauthorized);
-        break;
-    case Status::ServicePortal:
-        auto_join.report(Outcome::Portal);
-        stop();
-        break;
-    case Status::ServiceClock:
-    case Status::ServiceUnavailable:
+    if (service == Status::ServiceReady || service == Status::Connected) {
+        auto_join.addressed();
+    } else {
         auto_join.report(Outcome::Outage);
         stop();
-        break;
-    default:
-        auto_join.addressed();
-        break;
     }
     return service;
 }

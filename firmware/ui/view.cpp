@@ -190,7 +190,6 @@ void View::network(bool available)
         case wifi::Status::ServiceReady:
             if (available) probe = "Dash14 reachable";
             break;
-        case wifi::Status::ServicePortal: probe = "Login required"; break;
         case wifi::Status::ServiceCertificate: probe = "Certificate error"; break;
         case wifi::Status::ServiceDenied: probe = "Access denied"; break;
         case wifi::Status::ServiceUnavailable: probe = "Dash14 unavailable"; break;

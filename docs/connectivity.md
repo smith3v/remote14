@@ -61,12 +61,12 @@ A manual join, including **Use once**, takes over from Auto for this session.
 - Try eligible visible profiles in list order. Probe configured hidden networks
   separately. Check association, IP acquisition and a known Dash14 response
   over verified HTTPS. A successful Wi-Fi association alone proves little.
-- A venue login page or redirect means **Login required**. Skip that network
-  and offer the phone hotspot. Automating third-party portals is out of scope.
-- Distinguish invalid credentials, certificate failures and server outages
-  from Wi-Fi failure. Never disable certificate checks or forward credentials
-  across redirects. A reachable server rejecting a device requires operator
-  action. Switching SSIDs cannot fix revoked authorization.
+- Before pairing, mark a network usable when the verified API returns the
+  expected response. Try the next approved profile when the probe fails.
+  Keep TLS verification enabled and redirects disabled. Portal detection is
+  tracked separately in [#52](https://github.com/smith3v/remote14/issues/52).
+- After pairing, a reachable server rejecting the device requires operator
+  action. Switching SSIDs cannot restore revoked authorization.
 - Retry the current link twice, try each alternative once per pass, then
   back off. Initial budgets are eight seconds for connection, three seconds
   for the API probe and 30 seconds between scans while disconnected. Tune on hardware.
@@ -83,10 +83,9 @@ confirms that the API is reachable. The request has no token. The client
 validates the certificate and hostname and keeps redirects disabled.
 On a cold boot, the worker tries to set the clock via SNTP before TLS.
 
-Redirects, HTTP 511 and an unexpected HTTPS login page cause Auto to try
-the next approved profile. A captive network that silently drops HTTPS
-can look like an outage. A certificate failure stops Auto and shows the
-certificate error. The development probe runs after each automatic join.
+The development probe runs after each automatic join. Redirects, unexpected
+responses, invalid certificates and failed connections cause Auto to try
+the next approved profile.
 Without the build option, Auto uses the IPv4 result. Server setup and
 credential-aware checks belong to the pairing task.
 

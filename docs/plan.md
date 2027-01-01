@@ -99,10 +99,13 @@ initial Offline image independent of network initialization.
 3. [#11](https://github.com/smith3v/remote14/issues/11) After rendering Offline, start Auto in
    the background if any profile permits it. Recover from link loss using
    approved profiles. Check the configured service over
-   HTTPS. Skip captive portals, bound retries and keep a healthy link during play.
+   HTTPS. Try another approved profile if the check fails, bound retries and
+   keep a healthy link during play. Detect captive portals separately in
+   [#52](https://github.com/smith3v/remote14/issues/52).
 
 **Done when** a scorekeeper can configure Wi-Fi on the handheld alone.
-Test a phone hotspot, venue login failure and fallback without blocking input.
+Test fallback to a phone hotspot when Dash14 is unreachable and verify that
+scoring input stays responsive.
 Reboot and verify temporary credentials are gone. Use a test endpoint
 until the server contract is available.
 
