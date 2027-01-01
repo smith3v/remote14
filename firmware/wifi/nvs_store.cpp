@@ -51,7 +51,7 @@ bool NvsStore::paired_settings(dash14::PairSettings &settings)
     if (nvs_get_blob(handle_, "dash14", &record, &size) != ESP_OK ||
         size != sizeof(record) || record.version != 1 ||
         record.origin[sizeof(record.origin) - 1] || record.name[sizeof(record.name) - 1] ||
-        !record.origin[0] || !record.name[0]) return false;
+        !dash14::valid_pair_settings(record.origin, record.name)) return false;
     memcpy(settings.origin, record.origin, sizeof(settings.origin));
     memcpy(settings.name, record.name, sizeof(settings.name));
     return true;

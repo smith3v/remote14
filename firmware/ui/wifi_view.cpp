@@ -343,7 +343,7 @@ void View::show_pair_input()
     const char *value = screen_ == Screen::PairOrigin ? selection_.pair.origin : selection_.pair.name;
     // Keep the end visible as characters are appended on the small screen.
     const auto size = std::strlen(value);
-    lv_label_set_text(length_label_, size > 35 ? value + size - 35 : value);
+    lv_label_set_text(length_label_, size == 0 ? "Device name" : size > 35 ? value + size - 35 : value);
 }
 
 bool View::pair_tap(int x, int y)
@@ -364,7 +364,7 @@ bool View::pair_tap(int x, int y)
         }
         return true;
     }
-    if (screen_ == Screen::PairMenu && hit(action)) {
+    if (screen_ == Screen::PairMenu && hit(action) && results_ && results_->storage) {
         if (results_) draft = results_->paired;
         if (!draft.origin[0]) std::memcpy(draft.origin, "https://", 9);
         length_ = std::strlen(draft.origin);
@@ -397,6 +397,7 @@ bool View::pair_tap(int x, int y)
         submit(Job::PairBegin);
     } else if (screen_ == Screen::PairResult && hit(remember)) {
         const auto status = results_ ? results_->pairing : PairStatus::Idle;
+        if (status == PairStatus::Paired && !pair_error_) return false;
         if (pair_error_) submit(job_);
         else if (!pair_expired_ && results_ &&
                  (results_->pair_code[0] || (status == PairStatus::StorageFailed && job_ == Job::PairComplete)))

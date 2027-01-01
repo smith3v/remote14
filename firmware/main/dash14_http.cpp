@@ -1,4 +1,5 @@
 #include "dash14_http.hpp"
+#include "sdkconfig.h"
 
 #include "esp_crt_bundle.h"
 #include "esp_http_client.h"
@@ -10,6 +11,10 @@
 #include <cstring>
 #include <ctime>
 #include <strings.h>
+
+#if !CONFIG_MBEDTLS_HAVE_TIME_DATE
+#error "Dash14 HTTPS requires CONFIG_MBEDTLS_HAVE_TIME_DATE=y"
+#endif
 
 namespace remote14::dash14 {
 namespace {
