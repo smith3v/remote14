@@ -17,12 +17,31 @@ struct Record {
     ~Record() { mbedtls_platform_zeroize(key, sizeof(key)); }
 };
 static_assert(sizeof(Record) == 105);
+
+struct PairRecord {
+    uint8_t version = 1;
+    char origin[268]{}, name[33]{}, token[64]{};
+    ~PairRecord() { mbedtls_platform_zeroize(token, sizeof(token)); }
+};
 }
 
 bool NvsStore::open(nvs_sec_cfg_t &keys)
 {
     return nvs_flash_secure_init_partition(partition, &keys) == ESP_OK &&
            nvs_open_from_partition(partition, "wifi", NVS_READWRITE, &handle_) == ESP_OK;
+}
+
+bool NvsStore::save(std::string_view origin, std::string_view name, std::string_view token)
+{
+    PairRecord record;
+    if (origin.empty() || origin.size() >= sizeof(record.origin) ||
+        name.empty() || name.size() >= sizeof(record.name) ||
+        token.size() != sizeof(record.token)) return false;
+    memcpy(record.origin, origin.data(), origin.size());
+    memcpy(record.name, name.data(), name.size());
+    memcpy(record.token, token.data(), token.size());
+    return nvs_set_blob(handle_, "dash14", &record, sizeof(record)) == ESP_OK &&
+           nvs_commit(handle_) == ESP_OK;
 }
 
 bool NvsStore::seeded(bool &done)

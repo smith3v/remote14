@@ -1,16 +1,18 @@
 #pragma once
 #include "profiles.hpp"
+#include "../dash14/pairing.hpp"
 #include "nvs_flash.h"
 
 namespace remote14::wifi {
 // Owned by one storage worker. The caller supplies the platform's NVS keys.
-class NvsStore final : public Store {
+class NvsStore final : public Store, public dash14::PairStore {
 public:
     bool open(nvs_sec_cfg_t &keys);
     bool read(Slot, std::optional<Profile> &) override;
     bool write(Slot, const Profile &, std::string_view) override;
     bool erase(Slot) override;
     bool read_key(Slot, std::string &) override;
+    bool save(std::string_view origin, std::string_view name, std::string_view token) override;
     bool seeded(bool &done);
     bool mark_seeded();
 

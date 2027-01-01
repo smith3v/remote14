@@ -62,3 +62,8 @@ add_executable(wifi_test ../tests/wifi_scenario.cpp ../wifi/profiles.cpp)
 target_compile_features(wifi_test PRIVATE cxx_std_17)
 target_include_directories(wifi_test PRIVATE ../wifi)
 add_test(NAME wifi_test COMMAND wifi_test)
+
+add_executable(pairing_test ../tests/pairing_test.cpp ../dash14/pairing.cpp)
+target_compile_features(pairing_test PRIVATE cxx_std_17)
+target_include_directories(pairing_test PRIVATE ../dash14)
+add_test(NAME pairing_test COMMAND pairing_test)
