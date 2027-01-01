@@ -492,6 +492,53 @@ void scan_scenario()
             "Temporary connection has no Off action after reopening Settings");
     touch(320, 425);
     require(last == wifi::Job::Disconnect, "Off did not disconnect the temporary link");
+
+    // Enter a synthetic server and name, then approve without exposing a token.
+    results.storage = true;
+    results.saved_count = 1;
+    linked = true;
+    View pairing_device(&scanner);
+    pairing_device.start();
+    pairing_device.load_profiles();
+    require(pairing_device.poll_scan(), "Missing saved profiles for pairing");
+    auto pair_touch = [&](int x, int y) {
+        pairing_device.press(x, y);
+        pairing_device.release(x, y);
+        render();
+    };
+    pair_touch(100, 400);
+    pair_touch(420, 28);
+    pair_touch(220, 260);
+    pair_touch(360, 430);
+    require(count_labels(root, "Enter an HTTPS hostname"), "Empty server accepted");
+    pair_touch(25, 238); // a
+    pair_touch(360, 430);
+    pair_touch(25, 238); // a
+    pair_touch(360, 430);
+    require(count_labels(root, "https://a") && count_labels(root, "Request code"),
+            "Server identity missing before request");
+    pair_touch(360, 430);
+    require(last == wifi::Job::PairBegin && !std::strcmp(selected.pair.origin, "https://a") &&
+            !std::strcmp(selected.pair.name, "a"), "Pairing request lost settings");
+    using dash14::PairStatus;
+    results.pairing = PairStatus::AwaitingApproval;
+    results.pair_started = lv_tick_get();
+    std::strcpy(results.pair_code, "123456789a");
+    require(pairing_device.poll_scan() && count_labels(root, "/pair 123456789a a"),
+            "Missing Telegram approval instruction");
+    pair_touch(360, 430);
+    require(last == wifi::Job::PairComplete, "Approval action did not redeem");
+    require(pairing_device.poll_scan() && count_labels(root, "123456789a"),
+            "Pending approval should preserve the code");
+    pair_touch(360, 430);
+    results.paired = selected.pair;
+    results.pairing = PairStatus::Paired;
+    results.pair_code[0] = 0;
+    require(pairing_device.poll_scan() && count_labels(root, "Paired"), "Missing paired result");
+    pair_touch(50, 425);
+    results.pairing = PairStatus::Idle;
+    require(last == wifi::Job::PairCancel && pairing_device.poll_scan() &&
+            count_labels(root, "Pairing saved"), "Missing stored pairing display");
 }
 
 void smoke()

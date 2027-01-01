@@ -24,7 +24,7 @@ bool valid_origin(std::string_view origin)
     origin.remove_prefix(8);
     const auto colon = origin.find(':');
     auto hostname = origin.substr(0, colon);
-    if (hostname.empty() || hostname.back() == '.') return false;
+    if (hostname.empty() || hostname.size() > 253 || hostname.back() == '.') return false;
     while (!hostname.empty()) {
         const auto dot = hostname.find('.');
         const auto label = hostname.substr(0, dot);
@@ -70,6 +70,11 @@ PairStatus failure(int http)
 }
 }
 
+bool valid_pair_settings(std::string_view origin, std::string_view name)
+{
+    return valid_origin(origin) && valid_name(name);
+}
+
 void Pairing::cancel()
 {
     pending_ = redeemed_ = false;
@@ -90,7 +95,7 @@ PairStatus Pairing::start(PairTransport &transport, std::string_view origin,
                           std::string_view name, std::uint32_t now_ms)
 {
     // Copy inputs before clearing state so callers may reuse their buffers.
-    if (!valid_origin(origin) || !valid_name(name)) {
+    if (!valid_pair_settings(origin, name)) {
         cancel();
         return PairStatus::InvalidSettings;
     }

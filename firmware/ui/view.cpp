@@ -109,7 +109,7 @@ void View::draw()
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) title = "Wi-Fi demo";
 #endif
-    if (scan_open_) title = screen_ == Screen::Saved ? "Saved" :
+    if (scan_open_) title = pairing_screen() ? "Dash14" : screen_ == Screen::Saved ? "Saved" :
                             screen_ == Screen::Nearby ? "Nearby" : "Wi-Fi";
     label(root, title, mint,
           &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 20, 20);
@@ -117,7 +117,11 @@ void View::draw()
     status_ = label(root, "", white, LV_FONT_DEFAULT, LV_ALIGN_TOP_RIGHT, -20, 26);
     power(power_, percent_);
     network(network_);
-    if (scan_open_) return draw_scan();
+    if (scan_open_) {
+        if (screen_ == Screen::Nearby || screen_ == Screen::Saved)
+            lv_obj_add_flag(status_, LV_OBJ_FLAG_HIDDEN);
+        return draw_scan();
+    }
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) return demo::draw(*this);
     constexpr bool has_settings = true;
@@ -305,6 +309,13 @@ void View::button(Button button)
 #endif
     if (scan_open_) {
         if (button == Button::Key || button == Button::Cancel) {
+            if (pairing_screen()) {
+                if (!scanning_) {
+                    leave_pairing();
+                    draw();
+                }
+                return;
+            }
             clear_draft();
             scan_open_ = false;
             draw();

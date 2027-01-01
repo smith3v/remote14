@@ -1,9 +1,15 @@
 #pragma once
 
 #include "profiles.hpp"
+#include "../dash14/pairing.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load, PairBegin, PairComplete, PairCancel };
+
+constexpr bool pairing_job(Job job)
+{
+    return job == Job::PairBegin || job == Job::PairComplete || job == Job::PairCancel;
+}
 enum class Status { None, Connected, Saved, Forgotten, Disconnected, Failed, Timeout,
                     Storage, Full, Downgrade, NotSaved, Updated, Missing, Auth, Waiting, Unavailable,
                     ServiceReady, ServiceCertificate, ServiceDenied,
@@ -19,6 +25,7 @@ struct Selection {
     Security security = Security::Wpa2;
     Preferences preferences{};
     Slot slot = temporary;
+    dash14::PairSettings pair{};
 };
 
 struct ScanResults {
@@ -46,6 +53,11 @@ struct ScanResults {
     bool storage = false;
     Status status = Status::None;
     Slot attempted = temporary, active = temporary;
+
+    dash14::PairSettings paired{};
+    dash14::PairStatus pairing = dash14::PairStatus::Idle;
+    char pair_code[11]{};
+    uint32_t pair_started = 0;
 
     unsigned edit_count(unsigned index) const {
         return automatic_count + (saved[index].preferences.position == 0);

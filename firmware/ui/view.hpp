@@ -52,12 +52,19 @@ private:
     void clear_key();
     void clear_draft();
     void show_length();
-    enum class Screen { Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result };
+    bool pairing_screen() const;
+    bool pair_tap(int x, int y);
+    void leave_pairing();
+    void show_pair_input();
+    bool edit_text(int x, int y, char *buffer, unsigned limit, unsigned minimum = 0);
+
+    enum class Screen { Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result, PairMenu, PairOrigin, PairName, PairConfirm, PairResult };
     Screen screen_ = Screen::Nearby;
     unsigned selected_ = 0, layout_ = 0, length_ = 0;
     wifi::Selection selection_{};
     uint32_t last_input_ = 0;
     bool retry_ = false, scan_from_saved_ = false;
+    bool pair_error_ = false, pair_expired_ = false;
     bool boot_pending_ = false, auto_waiting_ = false;
     bool auto_active_ = false, auto_stopping_ = false;
     uint32_t auto_finished_ = 0;

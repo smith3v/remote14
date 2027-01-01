@@ -91,11 +91,14 @@ credential-aware checks belong to the pairing task.
 
 ## Pair with a Dash14 instance
 
-Enter the device name and HTTPS server URL in **Settings** on Remote14.
-Choose **Pair device**. Show the server identity, device name and short-lived
-code. An admin approves it through the instance's Telegram bot. Only the
-initiating device can redeem the approval using a separate private secret.
-Store the resulting revocable credential in encrypted storage.
+Open **Settings → Dash14 → Set up pairing** on Remote14. Enter the HTTPS
+server origin and device name. Verify both on the confirmation screen and
+tap **Request code**. Send the displayed `/pair CODE NAME` command to the
+instance's bot in a private admin chat within five minutes. Tap **Check
+approval** on the handheld. The handheld redeems approval with a private
+secret and saves the origin, name and credential in encrypted NVS.
+**Pair again** replaces the stored pairing after successful approval.
+Auto checks the saved server after Wi-Fi association.
 
 Bind credentials and queued operations to the original instance. Changing
 servers requires fresh pairing. Resolve outstanding work before switching,
@@ -103,9 +106,9 @@ and never send it to the new host. Forgetting a Wi-Fi profile leaves server
 pairing intact. Disconnecting from a match leaves the device paired.
 Revocation removes future control rights.
 
-Trust setup for private certificate authorities and time synchronization at
-cold boot remain open. Test a fresh device with no clock, an expired
-certificate and a wrong host.
+The firmware uses public certificate authorities and waits for SNTP on a
+cold boot. Test a fresh device with no clock, an expired certificate and a
+wrong host. Private certificate authorities need a separate trust setup.
 
 ## Future BLE pairing
 

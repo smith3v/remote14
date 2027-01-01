@@ -8,10 +8,17 @@
 namespace remote14::dash14 {
 using PairCode = std::array<char, 10>;
 using Credential = std::array<char, 64>;
+inline constexpr std::uint32_t pair_lifetime_ms = 300000;
+
+struct PairSettings {
+    char origin[268]{}, name[33]{};
+};
+
+bool valid_pair_settings(std::string_view origin, std::string_view name);
 
 enum class PairStatus {
     Idle, AwaitingApproval, Paired, InvalidSettings, Expired, Rejected,
-    RateLimited, Retry, StorageFailed, InvalidResponse
+    RateLimited, Retry, StorageFailed, InvalidResponse, NoNetwork
 };
 
 // Implementations validate HTTPS peers and never follow redirects. They decode
@@ -51,7 +58,7 @@ public:
     std::string_view code(std::uint32_t now_ms) const;
 
 private:
-    bool expired(std::uint32_t now_ms) const { return now_ms - started_ >= 300000; }
+    bool expired(std::uint32_t now_ms) const { return now_ms - started_ >= pair_lifetime_ms; }
     PairStatus save(PairStore &);
     std::string origin_, name_;
     PairCode code_{};

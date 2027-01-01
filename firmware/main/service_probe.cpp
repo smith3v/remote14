@@ -3,10 +3,12 @@
 #include "../wifi/service_probe.hpp"
 
 namespace remote14::wifi {
-Status probe_service()
+Status probe_service(std::string_view paired_origin)
 {
-    if (!REMOTE14_DASH14_ORIGIN[0]) return Status::Connected;
-    const auto response = dash14::request_https(REMOTE14_DASH14_ORIGIN "/api/v1/control/game");
+    const std::string_view origin = paired_origin.empty() ? REMOTE14_DASH14_ORIGIN : paired_origin;
+    if (origin.empty()) return Status::Connected;
+    const auto url = std::string(origin) + "/api/v1/control/game";
+    const auto response = dash14::request_https(url.c_str());
     if (response.clock_error) return Status::ServiceClock;
     if (response.certificate_error) return Status::ServiceCertificate;
     switch (classify_probe(response.status, response.json, response.payload())) {
