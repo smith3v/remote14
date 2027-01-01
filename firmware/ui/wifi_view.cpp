@@ -11,7 +11,7 @@ constexpr Rect back{6, 398, 88, 68}, saved{99, 398, 94, 68};
 constexpr Rect more{198, 398, 83, 68}, rescan{365, 398, 110, 68};
 constexpr Rect add{286, 398, 189, 68}, manual{99, 398, 94, 68};
 constexpr Rect nearby_off{286, 398, 74, 68};
-constexpr Rect dash14_menu{367, 7, 107, 48};
+constexpr Rect wifi_menu{24, 105, 432, 96}, dash14_menu{24, 225, 432, 96};
 constexpr Rect production{24, 80, 432, 83}, development{24, 177, 432, 83};
 constexpr Rect custom_address{24, 274, 432, 83};
 constexpr char production_origin[] = "https://overlay.heren11.nl";
@@ -78,7 +78,10 @@ void View::load_profiles()
 
 void View::open_networks()
 {
-    if (scanning_) return;
+    if (scanning_) {
+        screen_ = job_ == Job::Scan ? Screen::Nearby : Screen::Saved;
+        return;
+    }
     offset_ = 0;
     screen_ = Screen::Saved;
     if (results_ && results_->shutdown_failed) return;
@@ -105,6 +108,7 @@ void View::submit(Job job)
     retry_ = scanning_ && (job == Job::Once || job == Job::Remember || job == Job::Connect);
     if (!retry_) clear_draft();
     offset_ = 0;
+    if (screen_ == Screen::Settings && scan_open_ && (job == Job::AutoStart || job == Job::AutoNext)) return;
     if (job == Job::Scan) screen_ = Screen::Nearby;
     else if (job == Job::AutoStart || job == Job::AutoNext || job == Job::Load)
         screen_ = Screen::Saved;
@@ -129,7 +133,7 @@ bool View::poll_scan()
             }
         }
         // Never replace a form, a scan or a pending touch with a background retry.
-        if (auto_active_ && !network_ && (!scan_open_ || (screen_ == Screen::Saved && !pressed_))) {
+        if (auto_active_ && !network_ && (!scan_open_ || (!pressed_ && (screen_ == Screen::Saved || screen_ == Screen::Settings)))) {
             const auto delay = auto_waiting_ ? wifi::rescan_delay_ms : 1000u;
             if (lv_tick_elaps(auto_finished_) >= delay) {
                 submit(auto_waiting_ ? Job::AutoStart : Job::AutoNext);
@@ -168,7 +172,7 @@ bool View::poll_scan()
         if (start_auto) {
             auto_active_ = true;
             submit(Job::AutoStart);
-        } else if (scan_open_ && !results_->saved_count) submit(Job::Scan);
+        } else if (scan_open_ && screen_ != Screen::Settings && !results_->saved_count) submit(Job::Scan);
     } else if (auto_stopping_) {
         auto_stopping_ = false;
         submit(Job::Disconnect);
@@ -204,14 +208,18 @@ bool View::scan_tap(int x, int y)
     const auto hit = [&](Rect r) { return r.contains(x, y); };
     if (!scan_open_) {
         scan_open_ = true;
-        open_networks();
+        screen_ = Screen::Settings;
         return true;
     }
     if (pairing_screen()) return pair_tap(x, y);
-    if (!scanning_ && (screen_ == Screen::Saved || screen_ == Screen::Nearby) && hit(dash14_menu)) {
-        clear_draft();
-        pair_error_ = pair_expired_ = false;
-        screen_ = Screen::PairMenu;
+    if (screen_ == Screen::Settings) {
+        if (hit(back)) scan_open_ = false;
+        else if (hit(wifi_menu)) open_networks();
+        else if (!scanning_ && hit(dash14_menu)) {
+            clear_draft();
+            pair_error_ = pair_expired_ = false;
+            screen_ = Screen::PairMenu;
+        }
         return true;
     }
     if (hit(back)) {
@@ -221,7 +229,7 @@ bool View::scan_tap(int x, int y)
             return true;
         }
         if (scanning_ || !results_ || results_->shutdown_failed || screen_ == Screen::Saved ||
-            (screen_ == Screen::Nearby && !results_->saved_count)) scan_open_ = false;
+            (screen_ == Screen::Nearby && !results_->saved_count)) screen_ = Screen::Settings;
         else if (screen_ == Screen::Forget || screen_ == Screen::Edit) screen_ = Screen::Profile;
         else if (screen_ == Screen::Profile) screen_ = Screen::Saved;
         else {
@@ -339,7 +347,7 @@ bool View::pairing_screen() const
 void View::leave_pairing()
 {
     clear_draft();
-    screen_ = results_ && results_->saved_count ? Screen::Saved : Screen::Nearby;
+    screen_ = Screen::Settings;
     submit(Job::PairCancel);
 }
 
@@ -454,6 +462,13 @@ void View::draw_scan()
         if (allow_space) button(space, "Space");
         button(erase, "Del");
     };
+    if (screen_ == Screen::Settings) {
+        button(wifi_menu, "Wi-Fi settings");
+        if (!scanning_) button(dash14_menu, "Dash14 pairing");
+        else text("Wi-Fi operation in progress", 256, muted);
+        button(back, "Back");
+        return;
+    }
     if (pairing_screen()) {
         using dash14::PairStatus;
         if (scanning_) {
@@ -507,7 +522,7 @@ void View::draw_scan()
                 text(results_->pair_code, 224, mint);
                 text("Send to the bot in private", 260);
                 auto *instruction = text("", 298);
-                lv_label_set_text_fmt(instruction, "/pair %s %s", results_->pair_code, selection_.pair.name);
+                lv_label_set_text_fmt(instruction, "/pair %s", results_->pair_code);
                 lv_obj_set_style_text_font(instruction, LV_FONT_DEFAULT, 0);
             }
             const char *line = "Try again";
@@ -628,7 +643,6 @@ void View::draw_scan()
         return;
     }
     const bool stored = screen_ == Screen::Saved;
-    button(dash14_menu, "Dash14");
     if (stored) {
         button(add, "+ Add network", mint);
         if (auto_active_ || network_) button(saved, "Off", amber);

@@ -1,4 +1,5 @@
 #include "pairing.hpp"
+#include <algorithm>
 #include <utility>
 
 namespace remote14::dash14 {
@@ -104,7 +105,7 @@ PairStatus Pairing::start(PairTransport &transport, std::string_view origin,
     origin_ = std::move(target);
     name_ = std::move(device);
     const int http = transport.begin(origin_, name_, code_, secret_);
-    if (http != 200 || !hexadecimal(code_) || !hexadecimal(secret_)) {
+    if (http != 200 || code_.end() != std::find_if_not(code_.begin(), code_.end(), digit) || !hexadecimal(secret_)) {
         cancel();
         return http == 200 ? PairStatus::InvalidResponse : failure(http);
     }

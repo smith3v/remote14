@@ -56,7 +56,7 @@ struct ScanResults {
 
     dash14::PairSettings paired{};
     dash14::PairStatus pairing = dash14::PairStatus::Idle;
-    char pair_code[11]{};
+    char pair_code[dash14::PairCode{}.size() + 1]{};
     uint32_t pair_started = 0;
 
     unsigned edit_count(unsigned index) const {

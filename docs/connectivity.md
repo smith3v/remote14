@@ -6,7 +6,7 @@
 
 1. Open **Settings** on Remote14. Keep Offline immediately available on a
    fresh device. Never interrupt scoring to ask for network settings.
-2. Settings opens **Saved** without a new scan when profiles exist. A check
+2. **Settings → Wi-Fi settings** opens **Saved** without a new scan when profiles exist. A check
    marks the connected network. Tap **+ Add network** to scan nearby 2.4 GHz
    networks. With no saved profiles the scan starts on entry. Tap **Manual**
    to enter an absent or hidden SSID and select security and visibility.
@@ -91,11 +91,11 @@ credential-aware checks belong to the pairing task.
 
 ## Pair with a Dash14 instance
 
-Open **Settings → Dash14 → Set up pairing** on Remote14. Choose
+Open **Settings → Dash14 pairing → Set up pairing** on Remote14. Choose
 **Production** for `https://overlay.heren11.nl`, **Test** for
 `https://dash14-dev.smith3v.com` or **Custom address** to enter an HTTPS
 origin. Enter the device name. Verify both on the confirmation screen and
-tap **Request code**. Send the displayed `/pair CODE NAME` command to the
+tap **Request code**. Send the displayed `/pair CODE` command with the five-digit code to the
 instance's bot in a private admin chat within five minutes. Tap **Check
 approval** on the handheld. The handheld redeems approval with a private
 secret and saves the origin, name and credential in encrypted NVS.

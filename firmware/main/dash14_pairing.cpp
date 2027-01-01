@@ -51,7 +51,7 @@ int HttpsPairTransport::begin(std::string_view origin, std::string_view name,
                               PairCode &code, Credential &secret)
 {
     Request request;
-    snprintf(request.body, sizeof(request.body), "{\"name\":\"%.*s\"}",
+    snprintf(request.body, sizeof(request.body), "{\"name\":\"%.*s\",\"code_format\":\"digits\"}",
              int(name.size()), name.data());
     const auto url = std::string(origin) + "/api/v1/control/pair";
     const auto response = request_https(url.c_str(), request.body);

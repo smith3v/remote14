@@ -210,9 +210,12 @@ void scan_scenario()
             "Empty device started radio on boot");
     ready = false;
     tap(100, 400);
+    require(starts == 1 && count_labels(root, "Wi-Fi settings") && count_labels(root, "Dash14 pairing"),
+            "Settings root must not start a scan");
+    tap(100, 150);
     require(starts == 2 && count_labels(root, "Scanning..."), "Scan did not start");
     tap(90, 425);
-    tap(100, 400);
+    tap(100, 150);
     require(starts == 2 && !device.poll_scan(), "Duplicate scan");
     const unsigned char hidden[] = {0};
     const unsigned char first[] = "Court";
@@ -253,7 +256,7 @@ void scan_scenario()
     tap(150, 425);
     const auto saved_starts = starts;
     tap(50, 425);
-    tap(100, 400);
+    tap(100, 150);
     require(starts == saved_starts && count_labels(root, "+ Add network") &&
             count_labels(root, LV_SYMBOL_OK) == 1, "Saved must open without a scan and show the link");
     tap(350, 425);
@@ -376,6 +379,7 @@ void scan_scenario()
     require(device.poll_scan() && count_labels(root, "Auto: wait 30s"), "Missing backoff");
     const auto waiting = starts;
     tap(50, 425);
+    tap(50, 425);
     lv_tick_inc(29999);
     device.poll_scan();
     require(!device.in_settings() && starts == waiting, "Backoff ended early");
@@ -392,6 +396,7 @@ void scan_scenario()
     device.poll_scan();
     require(last == wifi::Job::AutoNext, "Lost link ignored");
     tap(100, 400);
+    tap(100, 150);
     tap(200, 345);
     require(count_labels(root, "Stopping after this attempt"), "Off while joining");
     linked = true;
@@ -404,7 +409,7 @@ void scan_scenario()
     require(last == wifi::Job::Disconnect, "Auto resumed after Off");
     tap(50, 425);
     tap(50, 425);
-    tap(100, 400);
+    tap(100, 150);
     require(last == wifi::Job::Disconnect && count_labels(root, "Auto"), "Settings restarted Auto");
     start_ok = false;
     tap(390, 425);
@@ -417,6 +422,7 @@ void scan_scenario()
     results.failed = true;
     require(device.poll_scan() && count_labels(root, "Scan failed"), "Driver failure");
     tap(390, 425);
+    tap(90, 425);
     tap(90, 425);
     tap(100, 180);
     device.press(120, 150);
@@ -435,6 +441,8 @@ void scan_scenario()
     require(manual_only.poll_scan() && last == wifi::Job::Load, "Manual profile started Auto");
     manual_only.press(100, 400);
     manual_only.release(100, 400);
+    manual_only.press(100, 150);
+    manual_only.release(100, 150);
     require(last == wifi::Job::Load && count_labels(root, LV_SYMBOL_PAUSE) &&
             !count_labels(root, "Auto"), "Manual-only settings started a scan");
 
@@ -477,6 +485,7 @@ void scan_scenario()
         temporary_link.release(x, y);
     };
     touch(100, 400);
+    touch(100, 150);
     require(temporary_link.poll_scan() && last == wifi::Job::Scan, "Missing first scan");
     results.add(reinterpret_cast<const unsigned char *>("Guest"), "Open", -55, 1,
                 wifi::Security::Open);
@@ -488,6 +497,7 @@ void scan_scenario()
     require(last == wifi::Job::Once && temporary_link.poll_scan(), "Missing temporary link");
     temporary_link.button(Button::Key);
     touch(100, 400);
+    touch(100, 150);
     require(last == wifi::Job::Scan && temporary_link.poll_scan() && count_labels(root, "Off"),
             "Temporary connection has no Off action after reopening Settings");
     touch(320, 425);
@@ -507,7 +517,7 @@ void scan_scenario()
         render();
     };
     pair_touch(100, 400);
-    pair_touch(420, 28);
+    pair_touch(220, 260);
     pair_touch(220, 260);
     require(count_labels(root, "Production") && count_labels(root, "Test") &&
             count_labels(root, "Custom address") && count_labels(root, "https://overlay.heren11.nl") &&
@@ -540,12 +550,12 @@ void scan_scenario()
     using dash14::PairStatus;
     results.pairing = PairStatus::AwaitingApproval;
     results.pair_started = lv_tick_get();
-    std::strcpy(results.pair_code, "123456789a");
-    require(pairing_device.poll_scan() && count_labels(root, "/pair 123456789a a"),
+    std::strcpy(results.pair_code, "01234");
+    require(pairing_device.poll_scan() && count_labels(root, "/pair 01234"),
             "Missing Telegram approval instruction");
     pair_touch(360, 430);
     require(last == wifi::Job::PairComplete, "Approval action did not redeem");
-    require(pairing_device.poll_scan() && count_labels(root, "123456789a"),
+    require(pairing_device.poll_scan() && count_labels(root, "01234"),
             "Pending approval should preserve the code");
     pair_touch(360, 430);
     results.paired = selected.pair;

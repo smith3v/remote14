@@ -6,7 +6,7 @@
 #include <string_view>
 
 namespace remote14::dash14 {
-using PairCode = std::array<char, 10>;
+using PairCode = std::array<char, 5>;
 using Credential = std::array<char, 64>;
 inline constexpr std::uint32_t pair_lifetime_ms = 300000;
 

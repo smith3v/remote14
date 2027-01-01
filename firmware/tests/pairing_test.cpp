@@ -27,7 +27,7 @@ struct Transport final : PairTransport {
                Credential &token) override
     {
         ++redeemed;
-        valid &= origin == last_origin && code == "1111111111" &&
+        valid &= origin == last_origin && code == "11111" &&
                  secret.size() == 64 && secret.find_first_not_of('a') == std::string_view::npos;
         token.fill(malformed_token ? 'Z' : 'b');
         return redeem_status;
@@ -67,7 +67,7 @@ int main()
     CHECK(transport.began == 0);
 
     CHECK(pairing.start(transport, origin, "court_1", 100) == S::AwaitingApproval);
-    CHECK(pairing.code(100) == "1111111111");
+    CHECK(pairing.code(100) == "11111");
     CHECK(pairing.complete(transport, store, 110) == S::AwaitingApproval);
     CHECK(store.writes == 0);
     transport.redeem_status = 429;
