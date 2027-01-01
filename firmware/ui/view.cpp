@@ -109,7 +109,8 @@ void View::draw()
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) title = "Wi-Fi demo";
 #endif
-    if (scan_open_) title = screen_ == Screen::Saved ? "Saved" :
+    if (scan_open_) title = pairing_screen() ? "Dash14" :
+                            screen_ == Screen::Settings ? "Settings" : screen_ == Screen::Saved ? "Saved" :
                             screen_ == Screen::Nearby ? "Nearby" : "Wi-Fi";
     label(root, title, mint,
           &lv_font_montserrat_24, LV_ALIGN_TOP_LEFT, 20, 20);
@@ -136,7 +137,7 @@ void View::draw()
             if (i && has_settings) {
                 bind(unavailable[i], row, {}, "Settings", true);
                 label(row, "Settings", white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24);
-                label(row, "Wi-Fi  " LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
+                label(row, LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
                 continue;
             }
             label(row, i ? "Settings" : "Online", muted, &lv_font_montserrat_24,
@@ -184,6 +185,20 @@ void View::network(bool available)
 {
     network_ = available;
     if (scanning_ && job_ == wifi::Job::Scan) return lv_label_set_text(wifi_, "Scanning...");
+    if (!scanning_ && results_) {
+        const char *probe = nullptr;
+        switch (results_->status) {
+        case wifi::Status::ServiceReady:
+            if (available) probe = "Dash14 reachable";
+            break;
+        case wifi::Status::ServiceCertificate: probe = "Certificate error"; break;
+        case wifi::Status::ServiceDenied: probe = "Access denied"; break;
+        case wifi::Status::ServiceUnavailable: probe = "Dash14 unavailable"; break;
+        case wifi::Status::ServiceClock: probe = "Clock unavailable"; break;
+        default: break;
+        }
+        if (probe) return lv_label_set_text(wifi_, probe);
+    }
     if (auto_active_) {
         const char *state = auto_stopping_ ? "Stopping..." : scanning_ ? "Connecting..." :
             available ? "Auto connected" :
@@ -291,6 +306,13 @@ void View::button(Button button)
 #endif
     if (scan_open_) {
         if (button == Button::Key || button == Button::Cancel) {
+            if (pairing_screen()) {
+                if (!scanning_) {
+                    leave_pairing();
+                    draw();
+                }
+                return;
+            }
             clear_draft();
             scan_open_ = false;
             draw();

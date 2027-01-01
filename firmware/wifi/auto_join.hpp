@@ -75,12 +75,17 @@ public:
         stale_ = true;
     }
 
-    void failed(bool invalid_key = false)
+    void report(Outcome outcome)
     {
         if (!attempt_) return;
-        policy_.report(*attempt_, invalid_key ? Outcome::InvalidKey : Outcome::LinkLost);
+        policy_.report(*attempt_, outcome);
         attempt_.reset();
         addressed_ = false;
+    }
+
+    void failed(bool invalid_key = false)
+    {
+        report(invalid_key ? Outcome::InvalidKey : Outcome::LinkLost);
     }
 
     std::optional<Slot> linked() const

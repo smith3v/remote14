@@ -1,5 +1,7 @@
 #include "scan.hpp"
 #include "auto_join.hpp"
+#include "service_probe.hpp"
+#include "dash14_pairing.hpp"
 #include "esp_timer.h"
 #include "station.hpp"
 #include "nvs_store.hpp"
@@ -242,9 +244,23 @@ Status auto_step(bool start)
     ESP_LOGI(tag, "auto join slot=%u order=%u", *slot, profiles.order().position(*slot));
     const auto status = join(*p, key, 8000);
     mbedtls_platform_zeroize(key.data(), key.size());
-    if (status == Status::Connected) auto_join.addressed();
-    else auto_join.failed(status == Status::Auth);
-    return status;
+    if (status != Status::Connected) {
+        auto_join.failed(status == Status::Auth);
+        return status;
+    }
+    const auto service = probe_service(results.paired.origin);
+    ESP_LOGI(tag, "auto probe order=%u status=%u", profiles.order().position(*slot), unsigned(service));
+    if (!connected()) {
+        auto_join.failed();
+        return Status::Failed;
+    }
+    if (service == Status::ServiceReady || service == Status::Connected) {
+        auto_join.addressed();
+    } else {
+        auto_join.report(Outcome::Outage);
+        stop();
+    }
+    return service;
 }
 
 struct Request {
@@ -254,13 +270,47 @@ struct Request {
 };
 Request request{};
 
+dash14::Pairing pairing;
+dash14::HttpsPairTransport pair_transport;
+
+Status pair_step(Job job)
+{
+    const auto now = uint32_t(esp_timer_get_time() / 1000);
+    using dash14::PairStatus;
+    if (job == Job::PairCancel) {
+        pairing.cancel();
+        results.pairing = PairStatus::Idle;
+    } else if (job == Job::PairBegin) {
+        pairing.cancel();
+        if (!results.storage) results.pairing = PairStatus::StorageFailed;
+        else if (!connected()) results.pairing = PairStatus::NoNetwork;
+        else {
+            const auto &settings = request.selection.pair;
+            results.pair_started = now;
+            results.pairing = pairing.start(pair_transport, settings.origin, settings.name, now);
+        }
+    } else {
+        results.pairing = pairing.complete(pair_transport, store, now);
+    }
+    memset(results.pair_code, 0, sizeof(results.pair_code));
+    const auto code = pairing.code(uint32_t(esp_timer_get_time() / 1000));
+    if (!code.empty()) memcpy(results.pair_code, code.data(), code.size());
+    if (results.pairing == PairStatus::Paired)
+        store.paired_settings(results.paired);
+    return Status::None;
+}
+
 Status execute()
 {
     const auto job = request.job;
     static const bool storage = open_profiles();
     results.storage = storage;
     results.attempted = temporary;
-    if (job == Job::Load) return Status::None;
+    if (job == Job::Load) {
+        if (storage) store.paired_settings(results.paired);
+        return Status::None;
+    }
+    if (pairing_job(job)) return pair_step(job);
     if (job != Job::Update && job != Job::Forget) {
         static const bool available = setup();
         if (!available) {

@@ -6,7 +6,7 @@
 
 1. Open **Settings** on Remote14. Keep Offline immediately available on a
    fresh device. Never interrupt scoring to ask for network settings.
-2. Settings opens **Saved** without a new scan when profiles exist. A check
+2. **Settings → Wi-Fi settings** opens **Saved** without a new scan when profiles exist. A check
    marks the connected network. Tap **+ Add network** to scan nearby 2.4 GHz
    networks. With no saved profiles the scan starts on entry. Tap **Manual**
    to enter an absent or hidden SSID and select security and visibility.
@@ -61,12 +61,12 @@ A manual join, including **Use once**, takes over from Auto for this session.
 - Try eligible visible profiles in list order. Probe configured hidden networks
   separately. Check association, IP acquisition and a known Dash14 response
   over verified HTTPS. A successful Wi-Fi association alone proves little.
-- A venue login page or redirect means **Login required**. Skip that network
-  and offer the phone hotspot. Automating third-party portals is out of scope.
-- Distinguish invalid credentials, certificate failures and server outages
-  from Wi-Fi failure. Never disable certificate checks or forward credentials
-  across redirects. A reachable server rejecting a device requires operator
-  action. Switching SSIDs cannot fix revoked authorization.
+- Before pairing, mark a network usable when the verified API returns the
+  expected response. Try the next approved profile when the probe fails.
+  Keep TLS verification enabled and redirects disabled. Portal detection is
+  tracked separately in [#52](https://github.com/smith3v/remote14/issues/52).
+- After pairing, a reachable server rejecting the device requires operator
+  action. Switching SSIDs cannot restore revoked authorization.
 - Retry the current link twice, try each alternative once per pass, then
   back off. Initial budgets are eight seconds for connection, three seconds
   for the API probe and 30 seconds between scans while disconnected. Tune on hardware.
@@ -74,13 +74,33 @@ A manual join, including **Use once**, takes over from Auto for this session.
 - Keep the coordinator running during scans. Test with BLE active and limit
   scanning if it delays board input. Show pending changes throughout failover.
 
+### Development build
+
+Set `DASH14_ORIGIN` to an HTTPS origin when building the C6 firmware.
+During Auto, the station worker checks `GET /api/v1/control/game` after
+obtaining IPv4. Before pairing, Dash14's JSON `401 invalid_credentials`
+confirms that the API is reachable. The request has no token. The client
+validates the certificate and hostname and keeps redirects disabled.
+On a cold boot, the worker tries to set the clock via SNTP before TLS.
+
+The development probe runs after each automatic join. Redirects, unexpected
+responses, invalid certificates and failed connections cause Auto to try
+the next approved profile.
+Without the build option, Auto uses the IPv4 result. Server setup and
+credential-aware checks belong to the pairing task.
+
 ## Pair with a Dash14 instance
 
-Enter the device name and HTTPS server URL in **Settings** on Remote14.
-Choose **Pair device**. Show the server identity, device name and short-lived
-code. An admin approves it through the instance's Telegram bot. Only the
-initiating device can redeem the approval using a separate private secret.
-Store the resulting revocable credential in encrypted storage.
+Open **Settings → Dash14 pairing → Set up pairing** on Remote14. Choose
+**Production** for `https://overlay.heren11.nl`, **Test** for
+`https://dash14-dev.smith3v.com` or **Custom address** to enter an HTTPS
+origin. Enter the device name. Verify both on the confirmation screen and
+tap **Request code**. Send the displayed `/pair CODE` command with the five-digit code to the
+instance's bot in a private admin chat within five minutes. Tap **Check
+approval** on the handheld. The handheld redeems approval with a private
+secret and saves the origin, name and credential in encrypted NVS.
+**Pair again** replaces the stored pairing after successful approval.
+Auto checks the saved server after Wi-Fi association.
 
 Bind credentials and queued operations to the original instance. Changing
 servers requires fresh pairing. Resolve outstanding work before switching,
@@ -88,9 +108,9 @@ and never send it to the new host. Forgetting a Wi-Fi profile leaves server
 pairing intact. Disconnecting from a match leaves the device paired.
 Revocation removes future control rights.
 
-Trust setup for private certificate authorities and time synchronization at
-cold boot remain open. Test a fresh device with no clock, an expired
-certificate and a wrong host.
+The firmware uses public certificate authorities and waits for SNTP on a
+cold boot. Test a fresh device with no clock, an expired certificate and a
+wrong host. Private certificate authorities need a separate trust setup.
 
 ## Future BLE pairing
 

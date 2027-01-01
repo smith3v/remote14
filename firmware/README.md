@@ -54,8 +54,7 @@ display-only. The driver receives the original SSID bytes.
 - **Back** keeps Auto running during scoring. Reopen Settings to see
   the active network. **Off** stops after the current attempt and disconnects.
   Auto stays off until reboot or **Saved → Auto**. Manual joins take over
-  for this session. Auto currently checks Wi-Fi and IPv4 only.
-  A captive portal can still appear connected until the HTTPS step of #11.
+  for this session. A development build can also check Dash14 over HTTPS.
 - **Retry** repeats a failed join with the same credentials and save choice.
   Turn the hotspot on first. Leaving the form, switching to Saved or Rescan,
   or two minutes of inactivity clears unsaved input. A submitted request can
@@ -73,6 +72,20 @@ survives a restart, Saved → Connect works without retyping the key, Forget
 survives a second restart and Use once leaves no new profile. Compare the
 [USB memory samples](USB.md) during scans, joins and Offline scoring. Do not
 share passwords, network names or raw serial output.
+
+### Test Dash14 reachability
+
+Build with the development server's HTTPS origin.
+
+```sh
+make build DASH14_ORIGIN=https://dash14-dev.smith3v.com
+```
+
+Open a USB monitor after flashing the test build. With Auto enabled,
+confirm Offline appears before the connection and Settings shows
+**Dash14 reachable**. Test a hotspot as a fallback and check that scoring
+stays responsive. Log the `auto probe` and memory samples for #24. A
+regular build with no origin checks association and IPv4.
 
 ## Apple Silicon
 
