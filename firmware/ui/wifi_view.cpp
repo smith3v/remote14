@@ -153,7 +153,9 @@ bool View::poll_scan()
             auto_finished_ = lv_tick_get();
             auto_waiting_ = status == Status::Waiting;
         }
-        if (status == Status::Unavailable) {
+        if (status == Status::ServiceCertificate || status == Status::ServiceDenied) {
+            auto_active_ = false;
+        } else if (status == Status::Unavailable) {
             auto_active_ = false;
             screen_ = Screen::Result;
         } else if (!results_->automatic_count ||

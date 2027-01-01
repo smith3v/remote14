@@ -1,4 +1,5 @@
 #include "auto_join.hpp"
+#include "service_probe.hpp"
 #include "station.hpp"
 #include "profile_record.hpp"
 #include <cstdio>
@@ -172,6 +173,14 @@ static bool order_scenario(FakeStore &store)
 bool wifi_scenario()
 {
     CHECK(station_scenario());
+    CHECK(classify_probe(401, true, false, "{\"error\":\"invalid_credentials\"}\n") == Outcome::Healthy);
+    CHECK(classify_probe(401, true, false, "{}") == Outcome::Unauthorized);
+    CHECK(classify_probe(403, true, false, "{}") == Outcome::Unauthorized);
+    CHECK(classify_probe(302, false, false, "") == Outcome::Portal);
+    CHECK(classify_probe(511, false, false, "") == Outcome::Portal);
+    CHECK(classify_probe(200, false, true, "<html>") == Outcome::Portal);
+    CHECK(classify_probe(200, true, false, "{}") == Outcome::Outage);
+    CHECK(classify_probe(503, false, true, "") == Outcome::Outage);
     using S = Security;
     using R = Result;
     static FakeStore store;

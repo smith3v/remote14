@@ -1,5 +1,6 @@
 #include "scan.hpp"
 #include "auto_join.hpp"
+#include "service_probe.hpp"
 #include "esp_timer.h"
 #include "station.hpp"
 #include "nvs_store.hpp"
@@ -242,9 +243,37 @@ Status auto_step(bool start)
     ESP_LOGI(tag, "auto join slot=%u order=%u", *slot, profiles.order().position(*slot));
     const auto status = join(*p, key, 8000);
     mbedtls_platform_zeroize(key.data(), key.size());
-    if (status == Status::Connected) auto_join.addressed();
-    else auto_join.failed(status == Status::Auth);
-    return status;
+    if (status != Status::Connected) {
+        auto_join.failed(status == Status::Auth);
+        return status;
+    }
+    const auto service = probe_service();
+    ESP_LOGI(tag, "auto probe order=%u status=%u", profiles.order().position(*slot), unsigned(service));
+    if (!connected()) {
+        auto_join.failed();
+        return Status::Failed;
+    }
+    switch (service) {
+    case Status::ServiceCertificate:
+        auto_join.report(Outcome::CertificateError);
+        break;
+    case Status::ServiceDenied:
+        auto_join.report(Outcome::Unauthorized);
+        break;
+    case Status::ServicePortal:
+        auto_join.report(Outcome::Portal);
+        stop();
+        break;
+    case Status::ServiceClock:
+    case Status::ServiceUnavailable:
+        auto_join.report(Outcome::Outage);
+        stop();
+        break;
+    default:
+        auto_join.addressed();
+        break;
+    }
+    return service;
 }
 
 struct Request {

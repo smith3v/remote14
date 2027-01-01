@@ -74,6 +74,22 @@ A manual join, including **Use once**, takes over from Auto for this session.
 - Keep the coordinator running during scans. Test with BLE active and limit
   scanning if it delays board input. Show pending changes throughout failover.
 
+### Development build
+
+Set `DASH14_ORIGIN` to an HTTPS origin when building the C6 firmware.
+During Auto, the station worker checks `GET /api/v1/control/game` after
+obtaining IPv4. Before pairing, Dash14's JSON `401 invalid_credentials`
+confirms that the API is reachable. The request has no token. The client
+validates the certificate and hostname and keeps redirects disabled.
+On a cold boot, the worker tries to set the clock via SNTP before TLS.
+
+Redirects, HTTP 511 and an unexpected HTTPS login page cause Auto to try
+the next approved profile. A captive network that silently drops HTTPS
+can look like an outage. A certificate failure stops Auto and shows the
+certificate error. The development probe runs after each automatic join.
+Without the build option, Auto uses the IPv4 result. Server setup and
+credential-aware checks belong to the pairing task.
+
 ## Pair with a Dash14 instance
 
 Enter the device name and HTTPS server URL in **Settings** on Remote14.

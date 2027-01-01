@@ -184,6 +184,21 @@ void View::network(bool available)
 {
     network_ = available;
     if (scanning_ && job_ == wifi::Job::Scan) return lv_label_set_text(wifi_, "Scanning...");
+    if (!scanning_ && results_) {
+        const char *probe = nullptr;
+        switch (results_->status) {
+        case wifi::Status::ServiceReady:
+            if (available) probe = "Dash14 reachable";
+            break;
+        case wifi::Status::ServicePortal: probe = "Login required"; break;
+        case wifi::Status::ServiceCertificate: probe = "Certificate error"; break;
+        case wifi::Status::ServiceDenied: probe = "Access denied"; break;
+        case wifi::Status::ServiceUnavailable: probe = "Dash14 unavailable"; break;
+        case wifi::Status::ServiceClock: probe = "Clock unavailable"; break;
+        default: break;
+        }
+        if (probe) return lv_label_set_text(wifi_, probe);
+    }
     if (auto_active_) {
         const char *state = auto_stopping_ ? "Stopping..." : scanning_ ? "Connecting..." :
             available ? "Auto connected" :
