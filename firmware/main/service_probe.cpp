@@ -20,11 +20,16 @@ bool sync_clock()
     // Reject the unset epoch. TLS still verifies the actual validity dates.
     constexpr std::time_t earliest = 1767225600; // 2026-01-01 UTC
     if (std::time(nullptr) >= earliest) return true;
-    esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG("time.cloudflare.com");
-    if (esp_netif_sntp_init(&config) != ESP_OK) return false;
-    esp_netif_sntp_sync_wait(pdMS_TO_TICKS(3000));
-    esp_netif_sntp_deinit();
-    return std::time(nullptr) >= earliest;
+    // ESP-IDF can delay the first SNTP request by up to five seconds.
+    constexpr const char *servers[] = {"time.cloudflare.com", "time.google.com"};
+    for (const char *server : servers) {
+        esp_sntp_config_t config = ESP_NETIF_SNTP_DEFAULT_CONFIG(server);
+        if (esp_netif_sntp_init(&config) != ESP_OK) return false;
+        esp_netif_sntp_sync_wait(pdMS_TO_TICKS(7000));
+        esp_netif_sntp_deinit();
+        if (std::time(nullptr) >= earliest) return true;
+    }
+    return false;
 }
 
 struct Response {
