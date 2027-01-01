@@ -58,7 +58,7 @@ private:
     void show_pair_input();
     bool edit_text(int x, int y, char *buffer, unsigned limit, unsigned minimum = 0);
 
-    enum class Screen { Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result, PairMenu, PairOrigin, PairName, PairConfirm, PairResult };
+    enum class Screen { Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result, PairMenu, PairServer, PairOrigin, PairName, PairConfirm, PairResult };
     Screen screen_ = Screen::Nearby;
     unsigned selected_ = 0, layout_ = 0, length_ = 0;
     wifi::Selection selection_{};

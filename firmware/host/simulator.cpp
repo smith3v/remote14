@@ -509,11 +509,28 @@ void scan_scenario()
     pair_touch(100, 400);
     pair_touch(420, 28);
     pair_touch(220, 260);
+    require(count_labels(root, "Production") && count_labels(root, "Test") &&
+            count_labels(root, "Custom address") && count_labels(root, "https://overlay.heren11.nl") &&
+            count_labels(root, "https://dash14-dev.smith3v.com"), "Missing server choices");
+    const auto before_choice = starts;
+    pair_touch(220, 120);
+    pair_touch(25, 238); // a
+    pair_touch(360, 430);
+    require(count_labels(root, "https://overlay.heren11.nl") && starts == before_choice,
+            "Production must go to confirmation before sending");
+    pair_touch(50, 425);
+    pair_touch(50, 425);
+    pair_touch(220, 220);
+    pair_touch(360, 430);
+    require(count_labels(root, "https://dash14-dev.smith3v.com") && starts == before_choice,
+            "Test preset lost the address or sent a request early");
+    pair_touch(50, 425);
+    pair_touch(50, 425);
+    pair_touch(220, 310);
     pair_touch(360, 430);
     require(count_labels(root, "Enter an HTTPS hostname"), "Empty server accepted");
     pair_touch(25, 238); // a
     pair_touch(360, 430);
-    pair_touch(25, 238); // a
     pair_touch(360, 430);
     require(count_labels(root, "https://a") && count_labels(root, "Request code"),
             "Server identity missing before request");

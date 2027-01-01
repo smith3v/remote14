@@ -91,8 +91,10 @@ credential-aware checks belong to the pairing task.
 
 ## Pair with a Dash14 instance
 
-Open **Settings → Dash14 → Set up pairing** on Remote14. Enter the HTTPS
-server origin and device name. Verify both on the confirmation screen and
+Open **Settings → Dash14 → Set up pairing** on Remote14. Choose
+**Production** for `https://overlay.heren11.nl`, **Test** for
+`https://dash14-dev.smith3v.com` or **Custom address** to enter an HTTPS
+origin. Enter the device name. Verify both on the confirmation screen and
 tap **Request code**. Send the displayed `/pair CODE NAME` command to the
 instance's bot in a private admin chat within five minutes. Tap **Check
 approval** on the handheld. The handheld redeems approval with a private

@@ -12,6 +12,10 @@ constexpr Rect more{198, 398, 83, 68}, rescan{365, 398, 110, 68};
 constexpr Rect add{286, 398, 189, 68}, manual{99, 398, 94, 68};
 constexpr Rect nearby_off{286, 398, 74, 68};
 constexpr Rect dash14_menu{367, 7, 107, 48};
+constexpr Rect production{24, 80, 432, 83}, development{24, 177, 432, 83};
+constexpr Rect custom_address{24, 274, 432, 83};
+constexpr char production_origin[] = "https://overlay.heren11.nl";
+constexpr char development_origin[] = "https://dash14-dev.smith3v.com";
 constexpr Rect options{28, 146, 424, 66};
 constexpr Rect up{28, 102, 106, 64}, down{346, 102, 106, 64};
 constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
@@ -322,6 +326,7 @@ bool View::edit_text(int x, int y, char *buffer, unsigned limit, unsigned minimu
         if (hit(space) && !pairing_screen()) buffer[length_++] = ' ';
         else for (unsigned i = 0; layouts[layout_][i]; ++i)
             if (hit(key(i))) { buffer[length_++] = layouts[layout_][i]; break; }
+        buffer[length_] = 0;
     }
     return false;
 }
@@ -354,9 +359,11 @@ bool View::pair_tap(int x, int y)
     auto &draft = selection_.pair;
     if (hit(back)) {
         if (screen_ == Screen::PairMenu) leave_pairing();
-        else if (screen_ == Screen::PairName || screen_ == Screen::PairConfirm) {
-            screen_ = screen_ == Screen::PairName ? Screen::PairOrigin : Screen::PairName;
-            length_ = std::strlen(screen_ == Screen::PairOrigin ? draft.origin : draft.name);
+        else if (screen_ == Screen::PairOrigin || screen_ == Screen::PairName) {
+            screen_ = Screen::PairServer;
+        } else if (screen_ == Screen::PairConfirm) {
+            screen_ = Screen::PairName;
+            length_ = std::strlen(draft.name);
             layout_ = 0;
         } else {
             if (screen_ == Screen::PairResult) submit(Job::PairCancel);
@@ -365,12 +372,22 @@ bool View::pair_tap(int x, int y)
         return true;
     }
     if (screen_ == Screen::PairMenu && hit(action) && results_ && results_->storage) {
-        if (results_) draft = results_->paired;
-        if (!draft.origin[0]) std::memcpy(draft.origin, "https://", 9);
-        length_ = std::strlen(draft.origin);
-        layout_ = 0;
-        screen_ = Screen::PairOrigin;
+        draft = results_->paired;
+        screen_ = Screen::PairServer;
         pair_error_ = pair_expired_ = false;
+    } else if (screen_ == Screen::PairServer) {
+        if (hit(production) || hit(development)) {
+            std::strcpy(draft.origin, hit(production) ? production_origin : development_origin);
+            length_ = std::strlen(draft.name);
+            screen_ = Screen::PairName;
+        } else if (hit(custom_address)) {
+            const std::string_view current(draft.origin);
+            if (current.empty() || current == production_origin || current == development_origin)
+                std::strcpy(draft.origin, "https://");
+            length_ = std::strlen(draft.origin);
+            screen_ = Screen::PairOrigin;
+        }
+        layout_ = 0;
     } else if (screen_ == Screen::PairOrigin || screen_ == Screen::PairName) {
         const bool origin = screen_ == Screen::PairOrigin;
         if (hit(remember)) {
@@ -444,6 +461,18 @@ void View::draw_scan()
             return;
         }
         button(back, "Back");
+        if (screen_ == Screen::PairServer) {
+            auto preset = [&](Rect bounds, const char *name, const char *origin) {
+                auto *card = tile(bounds, slate);
+                label(card, name, white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 18, -14);
+                label(card, origin, muted, LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 18, 19);
+                bind(bounds, card, {}, "Wi-Fi", true);
+            };
+            preset(production, "Production", production_origin);
+            preset(development, "Test", development_origin);
+            button(custom_address, "Custom address");
+            return;
+        }
         if (screen_ == Screen::PairOrigin || screen_ == Screen::PairName) {
             length_label_ = centered("", 62);
             show_pair_input();
