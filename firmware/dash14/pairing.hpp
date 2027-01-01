@@ -10,6 +10,12 @@ using PairCode = std::array<char, 5>;
 using Credential = std::array<char, 64>;
 inline constexpr std::uint32_t pair_lifetime_ms = 300000;
 
+enum class DeviceStatus { Idle, Ready, NoNetwork, Retry, Revoked, Unpaired, NoticeFailed, StorageFailed };
+struct DeviceAccess {
+    DeviceStatus status = DeviceStatus::Idle;
+    char id[21]{};
+};
+
 struct PairSettings {
     char origin[268]{}, name[33]{};
 };

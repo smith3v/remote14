@@ -17,5 +17,6 @@ struct HttpResponse {
 };
 
 // Run on the network worker after IPv4 is available.
-HttpResponse request_https(const char *url, const char *json = nullptr);
+HttpResponse request_https(const char *url, const char *json = nullptr,
+                           const char *authorization = nullptr);
 }

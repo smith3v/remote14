@@ -16,6 +16,7 @@ constexpr Rect production{24, 80, 432, 83}, development{24, 177, 432, 83};
 constexpr Rect custom_address{24, 274, 432, 83};
 constexpr char production_origin[] = "https://overlay.heren11.nl";
 constexpr char development_origin[] = "https://dash14-dev.smith3v.com";
+constexpr Rect pair_again{24, 321, 206, 62}, unpair_device{250, 321, 206, 62};
 constexpr Rect options{28, 146, 424, 66};
 constexpr Rect up{28, 102, 106, 64}, down{346, 102, 106, 64};
 constexpr Rect auto_on{28, 210, 206, 62}, auto_off{246, 210, 206, 62};
@@ -219,6 +220,7 @@ bool View::scan_tap(int x, int y)
             clear_draft();
             pair_error_ = pair_expired_ = false;
             screen_ = Screen::PairMenu;
+            if (results_ && results_->paired.origin[0]) submit(Job::PairDeviceInfo);
         }
         return true;
     }
@@ -374,12 +376,20 @@ bool View::pair_tap(int x, int y)
             length_ = std::strlen(draft.name);
             layout_ = 0;
         } else {
-            if (screen_ == Screen::PairResult) submit(Job::PairCancel);
+            if (screen_ == Screen::PairResult)
+                submit(results_ && results_->paired.origin[0] ? Job::PairDeviceInfo : Job::PairCancel);
             screen_ = Screen::PairMenu;
         }
         return true;
     }
-    if (screen_ == Screen::PairMenu && hit(action) && results_ && results_->storage) {
+    const bool paired = results_ && results_->paired.origin[0];
+    if (screen_ == Screen::PairMenu && paired && hit(unpair_device)) {
+        screen_ = Screen::UnpairConfirm;
+    } else if (screen_ == Screen::UnpairConfirm && paired && hit(remember)) {
+        screen_ = Screen::PairMenu;
+        submit(Job::PairUnpair);
+    } else if (screen_ == Screen::PairMenu && hit(paired ? pair_again : action) &&
+               results_ && results_->storage) {
         draft = results_->paired;
         screen_ = Screen::PairServer;
         pair_error_ = pair_expired_ = false;
@@ -503,13 +513,40 @@ void View::draw_scan()
             lv_obj_set_style_text_align(host, LV_TEXT_ALIGN_CENTER, 0);
         };
         if (screen_ == Screen::PairMenu) {
+            using dash14::DeviceStatus;
+            const auto state = results_ ? results_->device_access.status : DeviceStatus::Idle;
             if (results_ && results_->paired.origin[0]) {
                 identity(results_->paired);
-                text("Pairing saved", 191, mint);
+                const auto &access = results_->device_access;
+                const char *line = "Pairing saved";
+                if (state == DeviceStatus::Revoked) line = "Access already revoked";
+                if (state == DeviceStatus::NoNetwork) line = "Connect to Wi-Fi to unpair";
+                if (state == DeviceStatus::StorageFailed) line = "Could not update saved pairing";
+                if (state == DeviceStatus::Retry || pair_error_) line = "Could not check Dash14";
+                text(line, 182, state == DeviceStatus::Ready ? mint : white);
+                if (access.id[0]) {
+                    text("Send to the bot in private", 222, muted);
+                    auto *command = text("", 257);
+                    lv_label_set_text_fmt(command, "/unpair %s", access.id);
+                } else if (state != DeviceStatus::Revoked) {
+                    text("In the bot, send /devices", 222, muted);
+                    text("Then send /unpair ID", 257, muted);
+                }
+                button(pair_again, "Pair again");
+                button(unpair_device, state == DeviceStatus::Revoked ? "Clear pairing" : "Unpair device", amber);
+            } else {
+                const bool unpaired = state == DeviceStatus::Unpaired || state == DeviceStatus::Revoked ||
+                                      state == DeviceStatus::NoticeFailed;
+                text(unpaired ? "Device unpaired" : "Pair with a Dash14 server", 130);
+                if (state == DeviceStatus::NoticeFailed) text("Telegram notice failed", 174, amber);
+                if (!results_ || !results_->storage) text("Secure storage unavailable", 315, amber);
+                else button(action, "Set up pairing", mint);
             }
-            else text("Pair with a Dash14 server", 130);
-            if (!results_ || !results_->storage) text("Secure storage unavailable", 315, amber);
-            else button(action, results_->paired.origin[0] ? "Pair again" : "Set up pairing", mint);
+        } else if (screen_ == Screen::UnpairConfirm) {
+            if (results_) identity(results_->paired);
+            text("Remove this pairing?", 230);
+            text("Any match control is released.", 268, muted);
+            button(remember, "Unpair", amber);
         } else if (screen_ == Screen::PairConfirm) {
             identity(selection_.pair);
             text("Request a code from this server?", 245);

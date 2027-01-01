@@ -564,8 +564,30 @@ void scan_scenario()
     require(pairing_device.poll_scan() && count_labels(root, "Paired"), "Missing paired result");
     pair_touch(50, 425);
     results.pairing = PairStatus::Idle;
-    require(last == wifi::Job::PairCancel && pairing_device.poll_scan() &&
-            count_labels(root, "Pairing saved"), "Missing stored pairing display");
+    require(last == wifi::Job::PairDeviceInfo, "Missing saved device lookup");
+    using dash14::DeviceStatus;
+    results.device_access.status = DeviceStatus::Ready;
+    std::strcpy(results.device_access.id, "42");
+    require(pairing_device.poll_scan() && count_labels(root, "Pairing saved") &&
+            count_labels(root, "/unpair 42"), "Missing bot unpair command");
+    const unsigned before_unpair = starts;
+    pair_touch(350, 350);
+    require(count_labels(root, "Remove this pairing?") && starts == before_unpair,
+            "Unpair must ask for confirmation");
+    pair_touch(50, 425);
+    require(starts == before_unpair && count_labels(root, "/unpair 42"), "Cancel unpair sent a request");
+    pair_touch(350, 350);
+    pair_touch(360, 430);
+    require(last == wifi::Job::PairUnpair, "Missing device unpair request");
+    results.device_access = {DeviceStatus::Retry};
+    require(pairing_device.poll_scan() && count_labels(root, "Pair again") &&
+            count_labels(root, "Could not check Dash14"), "Failed unpair discarded the saved pairing");
+    pair_touch(350, 350);
+    pair_touch(360, 430);
+    results.device_access = {DeviceStatus::Unpaired};
+    results.paired = {};
+    require(pairing_device.poll_scan() && count_labels(root, "Device unpaired") &&
+            count_labels(root, "Set up pairing"), "Unpair result did not return to setup");
 }
 
 void smoke()

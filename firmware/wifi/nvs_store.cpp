@@ -44,7 +44,7 @@ bool NvsStore::save(std::string_view origin, std::string_view name, std::string_
            nvs_commit(handle_) == ESP_OK;
 }
 
-bool NvsStore::paired_settings(dash14::PairSettings &settings)
+bool NvsStore::paired_settings(dash14::PairSettings &settings, dash14::Credential *token)
 {
     PairRecord record;
     size_t size = sizeof(record);
@@ -52,9 +52,20 @@ bool NvsStore::paired_settings(dash14::PairSettings &settings)
         size != sizeof(record) || record.version != 1 ||
         record.origin[sizeof(record.origin) - 1] || record.name[sizeof(record.name) - 1] ||
         !dash14::valid_pair_settings(record.origin, record.name)) return false;
+    if (token) {
+        for (char c : record.token)
+            if (!((c >= 'a' && c <= 'f') || (c >= '0' && c <= '9'))) return false;
+        memcpy(token->data(), record.token, token->size());
+    }
     memcpy(settings.origin, record.origin, sizeof(settings.origin));
     memcpy(settings.name, record.name, sizeof(settings.name));
     return true;
+}
+
+bool NvsStore::clear_pairing()
+{
+    const auto result = nvs_erase_key(handle_, "dash14");
+    return (result == ESP_OK || result == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle_) == ESP_OK;
 }
 
 bool NvsStore::seeded(bool &done)
