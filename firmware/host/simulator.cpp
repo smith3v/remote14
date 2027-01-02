@@ -687,6 +687,11 @@ void online_scenario()
     reply();
     require(count_labels(root, "25") && count_labels(root, "Retry saved request"),
             "Timeout changed confirmed score or hid retry");
+    lv_tick_inc(15000);
+    device.poll_scan();
+    require(request.op == MatchOp::Heartbeat, "A pending request stopped the heartbeat");
+    reply();
+    require(count_labels(root, "Retry saved request"), "Heartbeat cleared the retry control");
     tap(360, 430);
     require(request.op == MatchOp::Retry, "Retry did not use the saved request");
     game.home_score = 26;
@@ -707,7 +712,14 @@ void online_scenario()
     actions({Event::NextSet, Event::Swap});
     reply();
     require(count_labels(root, "Start next set"), "Missing server-authorized next set");
+    const auto before_heartbeat = sends;
+    device.press(365, 420);
     lv_tick_inc(15000);
+    device.poll_scan();
+    require(sends == before_heartbeat, "Heartbeat interrupted an active touch");
+    device.release(365, 420);
+    require(count_labels(root, "Confirm"), "Touch spanning the heartbeat deadline was lost");
+    tap(100, 335);
     device.poll_scan();
     require(request.op == MatchOp::Heartbeat, "Missing periodic heartbeat");
     reply();

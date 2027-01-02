@@ -47,7 +47,8 @@ void View::submit_online(MatchCommand command)
     job_ = wifi::Job::Match;
     scanning_ = scanner_->start(job_, selection, {});
     online_due_ = false;
-    online_at_ = lv_tick_get();
+    if (command.op == MatchOp::Heartbeat) online_contact_at_ = lv_tick_get();
+    else online_at_ = lv_tick_get();
     online_command_ = command;
     if (scanning_) results_ = nullptr;
     else {
@@ -70,6 +71,9 @@ void View::accept_online()
     const bool deliberate_end = updated.released ||
                                 updated.game.phase == Phase::Finished;
     const bool ready = updated.status == MatchStatus::Ready;
+    if (updated.game.session[0] && ((ready && !previous.session[0]) ||
+        online_command_.op == MatchOp::Event || online_command_.op == MatchOp::Claim))
+        online_contact_at_ = lv_tick_get();
     if (ready && previous.session[0] && !deliberate_end &&
         (previous.id != updated.game.id || std::strcmp(previous.session, updated.game.session) != 0)) {
         online_lost_ = true;
@@ -82,25 +86,29 @@ void View::accept_online()
         online_result_.pending_action = updated.pending_action;
     } else online_result_ = updated;
     if (deliberate_end && ready && !updated.game.session[0]) online_lost_ = false;
-    online_at_ = lv_tick_get();
+    if (online_command_.op != MatchOp::Heartbeat) online_at_ = lv_tick_get();
     online_has_result_ = true;
 }
 
 void View::poll_online()
 {
-    if (online_result_.game.phase == Phase::Finished && !online_result_.pending) return;
+    // A scheduled network job must not redraw an active touch target.
+    if (pressed_ || (online_result_.game.phase == Phase::Finished && !online_result_.pending)) return;
     const auto elapsed = lv_tick_elaps(online_at_);
     const auto state = online_result_.status;
+    const bool presence = online_result_.game.session[0] && !online_lost_ &&
+                          state != MatchStatus::NoPairing && state != MatchStatus::Denied;
     if (online_due_) submit_online({MatchOp::Refresh});
     else if (!network_) return;
+    else if (presence && lv_tick_elaps(online_contact_at_) >= 15000) submit_online({MatchOp::Heartbeat});
     else if (online_result_.pending) {
         if (online_result_.hold != MatchHold::None || online_lost_) return;
         if ((state == MatchStatus::Retry || state == MatchStatus::NoNetwork) && elapsed >= 5000)
             submit_online({MatchOp::Retry});
         else return;
-    } else if (elapsed < 15000 || online_lost_ || state == MatchStatus::NoPairing || state == MatchStatus::Denied) return;
-    else submit_online({state == MatchStatus::Ready && online_result_.game.session[0]
-                            ? MatchOp::Heartbeat : MatchOp::Refresh});
+    } else if (presence || elapsed < 15000 || online_lost_ ||
+               state == MatchStatus::NoPairing || state == MatchStatus::Denied) return;
+    else submit_online({MatchOp::Refresh});
     draw();
 }
 

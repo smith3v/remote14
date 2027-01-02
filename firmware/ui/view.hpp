@@ -67,7 +67,7 @@ private:
     enum class Screen { Settings, Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result, PairMenu, PairServer, PairOrigin, PairName, PairConfirm, PairResult, UnpairConfirm };
     bool online_ = false, online_due_ = false, online_locked_ = false, online_lost_ = false;
     bool online_confirm_ = false, online_has_result_ = false;
-    uint32_t online_at_ = 0;
+    uint32_t online_at_ = 0, online_contact_at_ = 0;
     dash14::MatchCommand online_command_{}, online_confirmation_{};
     dash14::MatchResult online_result_{};
     Screen screen_ = Screen::Nearby;
