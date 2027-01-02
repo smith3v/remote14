@@ -56,10 +56,10 @@ constexpr Rect leave{16, 388, 138, 72}, lock{171, 388, 138, 72}, reset{326, 388,
 constexpr Rect back{20, 292, 214, 88}, confirm{246, 292, 214, 88};
 } // namespace
 
-void View::bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings)
+void View::bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings, bool online)
 {
     if (target_count_ >= targets_.size()) std::abort();
-    targets_[target_count_++] = {bounds, object, input, name, settings};
+    targets_[target_count_++] = {bounds, object, input, name, settings, online};
 }
 
 void View::control(Rect rect, const char *text, Action action, unsigned color)
@@ -109,6 +109,7 @@ void View::draw()
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) title = "Wi-Fi demo";
 #endif
+    if (online_) title = "ONLINE";
     if (scan_open_) title = pairing_screen() ? "Dash14" :
                             screen_ == Screen::Settings ? "Settings" : screen_ == Screen::Saved ? "Saved" :
                             screen_ == Screen::Nearby ? "Nearby" : "Wi-Fi";
@@ -119,6 +120,7 @@ void View::draw()
     power(power_, percent_);
     network(network_);
     if (scan_open_) return draw_scan();
+    if (online_) return draw_online();
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) return demo::draw(*this);
     constexpr bool has_settings = true;
@@ -134,6 +136,15 @@ void View::draw()
         label(card, LV_SYMBOL_RIGHT, night, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -26);
         for (int i = 0; i < 2; ++i) {
             auto *row = tile(unavailable[i], slate);
+            if (!i && scanner_) {
+                bind(unavailable[i], row, {}, "Online", false, true);
+                label(row, "Online", white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24, -12);
+                const bool pending = results_ && results_->match.pending;
+                label(row, pending ? "Saved action to recover" : "Connected match", muted,
+                      LV_FONT_DEFAULT, LV_ALIGN_LEFT_MID, 24, 18);
+                label(row, LV_SYMBOL_RIGHT, mint, LV_FONT_DEFAULT, LV_ALIGN_RIGHT_MID, -24);
+                continue;
+            }
             if (i && has_settings) {
                 bind(unavailable[i], row, {}, "Settings", true);
                 label(row, "Settings", white, &lv_font_montserrat_24, LV_ALIGN_LEFT_MID, 24);
@@ -293,6 +304,11 @@ TapEvent View::release(int x, int y)
         if (scan_tap(x, y)) draw();
         return {"accepted", name};
     }
+    if (pressed_->online) {
+        const auto *name = cancel().target;
+        if (online_tap(x, y)) draw();
+        return {"accepted", name};
+    }
     const auto input = pressed_->input;
     const auto *name = cancel().target;
     return {dispatch(input) ? "accepted" : "rejected", name};
@@ -304,6 +320,14 @@ void View::button(Button button)
 #ifdef REMOTE14_WIFI_DEMO
     if (demo::active()) return;
 #endif
+    if (online_) {
+        if (button == Button::Power) {
+            online_locked_ = !online_locked_;
+            online_confirm_ = false;
+            draw();
+        }
+        return;
+    }
     if (scan_open_) {
         if (button == Button::Key || button == Button::Cancel) {
             if (pairing_screen()) {

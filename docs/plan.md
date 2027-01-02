@@ -128,8 +128,10 @@ events to another instance. Pairing alone never claims a game.
    maintain presence and release it. Coordinate with [Dash14 #69](https://github.com/smith3v/dash14/issues/69)
    and [#70](https://github.com/smith3v/dash14/issues/70). Planning stays in Telegram.
 2. [#14](https://github.com/smith3v/remote14/issues/14) Exercise the [event API](https://github.com/smith3v/dash14/issues/71) through a complete staged
-   match. Preserve team identity across side changes and confirm set
-   and match transitions.
+   match. Render Dash14's confirmed score, phase and allowed actions.
+   Save one request before sending it and retry with the same payload.
+   Preserve team identity across side changes and confirm set and match
+   transitions.
 
 **Done when** Telegram shows the active remote and confirmed score. Old bot
 buttons and Mini App actions cannot mutate the match. Explicit disconnect
@@ -137,16 +139,17 @@ restores the owner's controls. Missing heartbeats alone never release them.
 
 ### v0.6 · Recovery before live use
 
-1. [#15](https://github.com/smith3v/remote14/issues/15) Persist accepted actions and stable request identities before
-   showing success. Offer interrupted-session recovery before the main menu.
+1. [#15](https://github.com/smith3v/remote14/issues/15) Extend the single saved
+   request to a durable journal with the confirmed baseline. Offer interrupted-session
+   recovery before the main menu.
 2. [#16](https://github.com/smith3v/remote14/issues/16) Replay in order against the original session. Align receipt
    handling and conflicts with [Dash14 #72](https://github.com/smith3v/dash14/issues/72).
 
 **Done when** a power cut after a lost response produces one recorded point
 on retry. Five pending actions from 15–12 converge to 18–14 in the documented
-rehearsal. Repeat with takeover midway. Stop on lost authority and retain
-the unresolved suffix. An interrupted Online match stays in Online mode.
-Show connection status separately.
+rehearsal once queued inputs are supported. Repeat with takeover midway.
+Stop on lost authority and retain the unresolved suffix. Keep the confirmed
+score visible during an interruption and show connection status separately.
 
 ### v0.7 · Operational readiness
 

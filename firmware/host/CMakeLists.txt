@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 project(remote14_host LANGUAGES C CXX)
 enable_testing()
 
@@ -50,7 +50,7 @@ if(REMOTE14_SIM)
     add_executable(qemu_window EXCLUDE_FROM_ALL ../qemu/window.cpp)
     target_compile_features(qemu_window PRIVATE cxx_std_17)
     target_link_libraries(qemu_window PRIVATE SDL2::SDL2)
-    add_executable(remote14_sim simulator.cpp ../ui/view.cpp ../ui/wifi_view.cpp ../dash14/pairing.cpp "${REMOTE14_SCORE_FONT}")
+    add_executable(remote14_sim simulator.cpp ../ui/view.cpp ../ui/wifi_view.cpp ../ui/online_view.cpp ../dash14/pairing.cpp "${REMOTE14_SCORE_FONT}")
     target_compile_features(remote14_sim PRIVATE cxx_std_17)
     target_include_directories(remote14_sim PRIVATE ../ui)
     target_link_libraries(remote14_sim PRIVATE offline_core lvgl::lvgl SDL2::SDL2)
@@ -67,3 +67,20 @@ add_executable(pairing_test ../tests/pairing_test.cpp ../dash14/pairing.cpp)
 target_compile_features(pairing_test PRIVATE cxx_std_17)
 target_include_directories(pairing_test PRIVATE ../dash14)
 add_test(NAME pairing_test COMMAND pairing_test)
+
+# Match the parser version used by the ESP-IDF device build.
+include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
+FetchContent_Declare(remote14_cjson
+    URL https://codeload.github.com/DaveGamble/cJSON/tar.gz/refs/tags/v1.7.18
+    URL_HASH SHA256=3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5
+    SOURCE_SUBDIR unused)
+FetchContent_MakeAvailable(remote14_cjson)
+add_library(match_cjson STATIC "${remote14_cjson_SOURCE_DIR}/cJSON.c")
+add_executable(match_test ../tests/match_test.cpp ../dash14/match_client.cpp)
+target_compile_features(match_test PRIVATE cxx_std_17)
+target_include_directories(match_test PRIVATE ../dash14 "${remote14_cjson_SOURCE_DIR}")
+target_link_libraries(match_test PRIVATE match_cjson)
+add_test(NAME match_test COMMAND match_test)

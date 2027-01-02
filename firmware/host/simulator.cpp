@@ -570,6 +570,19 @@ void scan_scenario()
     std::strcpy(results.device_access.id, "42");
     require(pairing_device.poll_scan() && count_labels(root, "Pairing saved") &&
             count_labels(root, "/unpair 42"), "Missing bot unpair command");
+    results.match.pending = true;
+    pair_touch(50, 425);
+    require(pairing_device.poll_scan(), "Did not return to settings");
+    pair_touch(100, 250);
+    require(pairing_device.poll_scan(), "Did not reload pairing settings");
+    require(count_labels(root, "Resolve the saved request in Online") &&
+            !count_labels(root, "Pair again") && !count_labels(root, "Unpair device"),
+            "Pairing settings allow replacing the credentials for a pending request");
+    results.match.pending = false;
+    pair_touch(50, 425);
+    require(pairing_device.poll_scan(), "Did not return from guarded pairing settings");
+    pair_touch(100, 250);
+    require(pairing_device.poll_scan(), "Did not reload pairing settings for unpair");
     const unsigned before_unpair = starts;
     pair_touch(350, 350);
     require(count_labels(root, "Remove this pairing?") && starts == before_unpair,
@@ -588,6 +601,177 @@ void scan_scenario()
     results.paired = {};
     require(pairing_device.poll_scan() && count_labels(root, "Device unpaired") &&
             count_labels(root, "Set up pairing"), "Unpair result did not return to setup");
+}
+
+void online_scenario()
+{
+    using namespace dash14;
+    static wifi::ScanResults results;
+    static MatchCommand request;
+    static unsigned sends;
+    static bool ready;
+    const wifi::Scanner scanner{
+        [](wifi::Job job, const wifi::Selection &selection, std::string_view) {
+            require(job == wifi::Job::Match, "Unexpected Online worker job");
+            request = selection.match;
+            ready = false;
+            ++sends;
+            return true;
+        },
+        []() -> const wifi::ScanResults * { return ready ? &results : nullptr; },
+        [] { return true; }
+    };
+    View device(&scanner);
+    device.start();
+    auto *root = lv_screen_active();
+    auto tap = [&](int x, int y) {
+        device.press(x, y);
+        device.release(x, y);
+        render();
+    };
+    auto reply = [&] {
+        ready = true;
+        require(device.poll_scan(), "Missing Online reply");
+    };
+    auto &result = results.match;
+    auto &game = result.game;
+    tap(100, 300);
+    require(request.op == MatchOp::Refresh && count_labels(root, "ONLINE"), "Online did not request a preview");
+    result.status = MatchStatus::Ready;
+    reply();
+    require(count_labels(root, "No match. Plan one in Telegram."), "Missing Telegram planning prompt");
+    tap(320, 439);
+    require(request.op == MatchOp::Refresh, "Refresh control did not request preview");
+    game.id = 7;
+    game.set = 1;
+    game.controller = Controller::Telegram;
+    game.phase = Phase::Planned;
+    std::strcpy(game.home, "Falcons");
+    std::strcpy(game.guest, "Comets");
+    reply();
+    require(count_labels(root, "Take control") && count_labels(root, "Telegram has control"),
+            "Missing match preview or claim");
+    const auto before_claim = sends;
+    tap(90, 190);
+    require(sends == before_claim, "Scoring before claim");
+    tap(350, 425);
+    require(request.op == MatchOp::Claim, "Missing claim");
+    std::strcpy(game.session, "fixture-session");
+    game.controller = Controller::Remote;
+    auto actions = [&](std::initializer_list<Event> allowed) {
+        game.actions = 0;
+        for (auto action : allowed) game.actions |= uint8_t(1u << unsigned(action));
+    };
+    actions({Event::Start, Event::Swap});
+    reply();
+    tap(365, 420);
+    require(count_labels(root, "Confirm") && request.op == MatchOp::Claim, "Start requires confirmation");
+    tap(365, 336);
+    require(request.op == MatchOp::Event && request.event == Event::Start, "Missing start event");
+    game.phase = Phase::Playing;
+    game.home_score = 25;
+    game.guest_score = 24;
+    game.home_left = false;
+    actions({Event::Add, Event::Remove, Event::Swap});
+    game.can_remove_home = true;
+    reply();
+    require(count_labels(root, "-1") == 1, "Corrections must follow server flags");
+    tap(360, 180);
+    require(request.event == Event::Add && !request.guest && count_labels(root, "25") &&
+            count_labels(root, "Waiting for Dash14"), "Swapped Home point or pending score incorrect");
+    const auto count = sends;
+    tap(120, 170);
+    require(sends == count, "Accepted a second action before confirmation");
+    result.status = MatchStatus::Retry;
+    result.pending = true;
+    reply();
+    require(count_labels(root, "25") && count_labels(root, "Retry saved request"),
+            "Timeout changed confirmed score or hid retry");
+    lv_tick_inc(15000);
+    device.poll_scan();
+    require(request.op == MatchOp::Heartbeat, "A pending request stopped the heartbeat");
+    reply();
+    require(count_labels(root, "Retry saved request"), "Heartbeat cleared the retry control");
+    tap(360, 430);
+    require(request.op == MatchOp::Retry, "Retry did not use the saved request");
+    game.home_score = 26;
+    actions({Event::Remove, Event::FinishSet, Event::Swap});
+    result.status = MatchStatus::Ready;
+    result.pending = false;
+    reply();
+    require(count_labels(root, "26") && count_labels(root, "Finish set"),
+            "Receipt did not apply the server's next state");
+    const auto before_finish = sends;
+    tap(360, 180);
+    require(sends == before_finish, "Offered +1 after the server disabled it");
+    tap(365, 420);
+    tap(365, 335);
+    require(request.event == Event::FinishSet, "Missing set finish");
+    game.phase = Phase::BetweenSets;
+    game.home_sets = 1;
+    actions({Event::NextSet, Event::Swap});
+    reply();
+    require(count_labels(root, "Start next set"), "Missing server-authorized next set");
+    const auto before_heartbeat = sends;
+    device.press(365, 420);
+    lv_tick_inc(15000);
+    device.poll_scan();
+    require(sends == before_heartbeat, "Heartbeat interrupted an active touch");
+    device.release(365, 420);
+    require(count_labels(root, "Confirm"), "Touch spanning the heartbeat deadline was lost");
+    tap(100, 335);
+    device.poll_scan();
+    require(request.op == MatchOp::Heartbeat, "Missing periodic heartbeat");
+    reply();
+    tap(50, 420);
+    tap(365, 335);
+    require(request.op == MatchOp::Release, "Missing release");
+    game.session[0] = 0;
+    game.controller = Controller::Telegram;
+    result.released = true;
+    reply();
+    require(count_labels(root, "Telegram has control"), "Missing released controller");
+    tap(350, 425);
+    result.released = false;
+    game.controller = Controller::Remote;
+    std::strcpy(game.session, "replacement-session");
+    reply();
+    lv_tick_inc(15000);
+    device.poll_scan();
+    game.session[0] = 0;
+    game.controller = Controller::Telegram;
+    reply();
+    const auto after_loss = sends;
+    tap(360, 180);
+    require(count_labels(root, "Control lost") && sends == after_loss,
+            "The former controller can still send actions after takeover");
+    tap(50, 420);
+    tap(100, 300);
+    result.pending = true;
+    result.hold = MatchHold::Rejected;
+    result.pending_action = "Home +1";
+    reply();
+    lv_tick_inc(60000);
+    device.poll_scan();
+    require(request.op == MatchOp::Refresh && count_labels(root, "Review saved request") &&
+            !count_labels(root, "Retry saved request"), "Reopening Online replayed a held request");
+    tap(365, 425);
+    require(count_labels(root, "Home +1") && count_labels(root, "Clear request"),
+            "The saved action must be visible before clearing");
+    tap(100, 340);
+    require(request.op == MatchOp::Refresh && count_labels(root, "Review saved request"),
+            "Cancel cleared the saved request");
+    tap(365, 425);
+    tap(365, 335);
+    require(request.op == MatchOp::DiscardHeld, "Clearing a reviewed request needs confirmation");
+    result.pending = false;
+    result.hold = MatchHold::None;
+    reply();
+    require(count_labels(root, "Take control"), "A reconciled request still blocks a new claim");
+    tap(50, 420);
+    tap(120, 170);
+    require(device.snapshot().page == Page::Counter && device.snapshot().home == 0,
+            "Online match changed the Offline counter");
 }
 
 void smoke()
@@ -808,7 +992,10 @@ int main(int argc, char **argv)
     require(display, "LVGL display");
     lv_display_set_buffers(display, pixels, nullptr, sizeof pixels, LV_DISPLAY_RENDER_MODE_PARTIAL);
     lv_display_set_flush_cb(display, flush);
-    if (test) scan_scenario();
+    if (test) {
+        scan_scenario();
+        online_scenario();
+    }
     view.start();
     view.power(Power::Usb);
     if (test) {

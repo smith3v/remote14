@@ -2,9 +2,10 @@
 
 #include "profiles.hpp"
 #include "../dash14/pairing.hpp"
+#include "../dash14/match.hpp"
 
 namespace remote14::wifi {
-enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load, PairBegin, PairComplete, PairCancel, PairDeviceInfo, PairUnpair };
+enum class Job { Scan, Once, Remember, Connect, Forget, Disconnect, Update, AutoStart, AutoNext, Load, PairBegin, PairComplete, PairCancel, PairDeviceInfo, PairUnpair, Match };
 
 constexpr bool pairing_job(Job job)
 {
@@ -27,6 +28,7 @@ struct Selection {
     Preferences preferences{};
     Slot slot = temporary;
     dash14::PairSettings pair{};
+    dash14::MatchCommand match{};
 };
 
 struct ScanResults {
@@ -56,6 +58,7 @@ struct ScanResults {
     Slot attempted = temporary, active = temporary;
 
     dash14::PairSettings paired{};
+    dash14::MatchResult match{};
     dash14::DeviceAccess device_access{};
     dash14::PairStatus pairing = dash14::PairStatus::Idle;
     char pair_code[dash14::PairCode{}.size() + 1]{};

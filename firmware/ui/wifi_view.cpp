@@ -130,7 +130,7 @@ bool View::poll_scan()
             const bool connected = scanner_->connected();
             if (network_ != connected) {
                 network(connected);
-                if (scan_open_ && (screen_ == Screen::Saved || screen_ == Screen::Result)) draw();
+                if (online_ || (scan_open_ && (screen_ == Screen::Saved || screen_ == Screen::Result))) draw();
             }
         }
         // Never replace a form, a scan or a pending touch with a background retry.
@@ -150,14 +150,21 @@ bool View::poll_scan()
             offset_ = 0;
             draw();
         }
+        if (online_ && !scanning_) poll_online();
         return false;
     }
-    if (scan_open_ && pressed_) return false;
+    if ((scan_open_ || online_) && pressed_) return false;
     results_ = scanner_->poll();
     if (!results_) return false;
     scanning_ = false;
     network_ = scanner_->connected();
     const auto status = results_->status;
+    const bool loaded_pending = job_ == Job::Load && results_->match.pending;
+    if (job_ == Job::Match) {
+        accept_online();
+        if (online_) draw();
+        return true;
+    }
     if (wifi::pairing_job(job_)) {
         if (scan_open_) draw();
         else network(network_);
@@ -190,7 +197,7 @@ bool View::poll_scan()
             auto_active_ = false;
         }
     }
-    if (scan_open_) draw();
+    if (scan_open_ || online_ || loaded_pending || job_ == Job::Load) draw();
     else network(network_);
     return true;
 }
@@ -383,6 +390,7 @@ bool View::pair_tap(int x, int y)
         return true;
     }
     const bool paired = results_ && results_->paired.origin[0];
+    if (screen_ == Screen::PairMenu && results_ && results_->match.pending) return false;
     if (screen_ == Screen::PairMenu && paired && hit(unpair_device)) {
         screen_ = Screen::UnpairConfirm;
     } else if (screen_ == Screen::UnpairConfirm && paired && hit(remember)) {
@@ -532,14 +540,18 @@ void View::draw_scan()
                     text("In the bot, send /devices", 222, muted);
                     text("Then send /unpair ID", 257, muted);
                 }
-                button(pair_again, "Pair again");
-                button(unpair_device, state == DeviceStatus::Revoked ? "Clear pairing" : "Unpair device", amber);
+                if (results_->match.pending) text("Resolve the saved request in Online", 345, amber);
+                else {
+                    button(pair_again, "Pair again");
+                    button(unpair_device, state == DeviceStatus::Revoked ? "Clear pairing" : "Unpair device", amber);
+                }
             } else {
                 const bool unpaired = state == DeviceStatus::Unpaired || state == DeviceStatus::Revoked ||
                                       state == DeviceStatus::NoticeFailed;
                 text(unpaired ? "Device unpaired" : "Pair with a Dash14 server", 130);
                 if (state == DeviceStatus::NoticeFailed) text("Telegram notice failed", 174, amber);
                 if (!results_ || !results_->storage) text("Secure storage unavailable", 315, amber);
+                else if (results_->match.pending) text("Resolve the saved request in Online", 345, amber);
                 else button(action, "Set up pairing", mint);
             }
         } else if (screen_ == Screen::UnpairConfirm) {

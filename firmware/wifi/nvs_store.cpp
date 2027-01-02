@@ -1,5 +1,6 @@
 #include "nvs_store.hpp"
 #include "profile_record.hpp"
+#include <cstddef>
 #include <cstring>
 #include "mbedtls/platform_util.h"
 
@@ -66,6 +67,42 @@ bool NvsStore::clear_pairing()
 {
     const auto result = nvs_erase_key(handle_, "dash14");
     return (result == ESP_OK || result == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle_) == ESP_OK;
+}
+
+bool NvsStore::load_match(dash14::MatchRequest &request)
+{
+    size_t size = sizeof(request);
+    const auto error = nvs_get_blob(handle_, "match_request", &request, &size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        request = {};
+        return true;
+    }
+    // Version 1 ended at pairing. Its alignment padding now contains hold.
+    constexpr auto hold_offset = offsetof(dash14::MatchRequest, hold);
+    constexpr auto alignment = alignof(dash14::MatchRequest);
+    static_assert(sizeof(request) == (hold_offset + alignment - 1) / alignment * alignment);
+    if (error == ESP_OK && size == sizeof(request) && request.version == 1) {
+        request.version = 2;
+        request.hold = dash14::MatchHold::None;
+    }
+    return error == ESP_OK && size == sizeof(request) && request.version == 2 && request.game_id &&
+           request.hold <= dash14::MatchHold::Pairing &&
+           (request.op == dash14::MatchOp::Claim || request.op == dash14::MatchOp::Event ||
+            request.op == dash14::MatchOp::Release) &&
+           request.path[0] == '/' && !request.path[sizeof(request.path) - 1] &&
+           request.body[0] == '{' && !request.body[sizeof(request.body) - 1];
+}
+
+bool NvsStore::save_match(const dash14::MatchRequest &request)
+{
+    return nvs_set_blob(handle_, "match_request", &request, sizeof(request)) == ESP_OK &&
+           nvs_commit(handle_) == ESP_OK;
+}
+
+bool NvsStore::clear_match()
+{
+    const auto error = nvs_erase_key(handle_, "match_request");
+    return (error == ESP_OK || error == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle_) == ESP_OK;
 }
 
 bool NvsStore::seeded(bool &done)
