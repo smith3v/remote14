@@ -78,6 +78,8 @@ void View::accept_online()
     if (online_lost_ && !deliberate_end) {
         online_result_.status = updated.status;
         online_result_.pending = updated.pending;
+        online_result_.hold = updated.hold;
+        online_result_.pending_action = updated.pending_action;
     } else online_result_ = updated;
     if (deliberate_end && ready && !updated.game.session[0]) online_lost_ = false;
     online_at_ = lv_tick_get();
@@ -92,6 +94,7 @@ void View::poll_online()
     if (online_due_) submit_online({MatchOp::Refresh});
     else if (!network_) return;
     else if (online_result_.pending) {
+        if (online_result_.hold != MatchHold::None || online_lost_) return;
         if ((state == MatchStatus::Retry || state == MatchStatus::NoNetwork) && elapsed >= 5000)
             submit_online({MatchOp::Retry});
         else return;
@@ -116,8 +119,10 @@ bool View::online_tap(int x, int y)
     const bool writable = online_writable();
     if (online_confirm_) {
         online_confirm_ = false;
-        if (confirm_button.contains(x, y) && writable &&
-            (online_confirmation_.op == MatchOp::Release || game.allows(online_confirmation_.event)))
+        if (!confirm_button.contains(x, y)) return true;
+        const auto operation = online_confirmation_.op;
+        if ((operation == MatchOp::DiscardHeld && online_result_.hold != MatchHold::None) ||
+            (writable && (operation == MatchOp::Release || game.allows(online_confirmation_.event))))
             submit_online(online_confirmation_);
         return true;
     }
@@ -129,8 +134,12 @@ bool View::online_tap(int x, int y)
         return true;
     }
     if (primary.contains(x, y) && !writable) {
-        if (online_result_.pending) submit_online({MatchOp::Retry});
-        else if (game.id && state == MatchStatus::Ready && !online_lost_ &&
+        if (online_result_.hold != MatchHold::None) {
+            online_confirmation_ = {MatchOp::DiscardHeld};
+            online_confirm_ = true;
+        } else if (online_result_.pending) {
+            if (!online_lost_) submit_online({MatchOp::Retry});
+        } else if (game.id && state == MatchStatus::Ready && !online_lost_ &&
                  game.controller == Controller::Telegram) submit_online({MatchOp::Claim});
         else submit_online({MatchOp::Refresh});
         return true;
@@ -177,12 +186,17 @@ void View::draw_online()
     const auto &game = online_result_.game;
     const auto state = online_result_.status;
     const bool pending = online_result_.pending;
+    const auto hold = online_result_.hold;
     const bool busy = scanning_ && job_ == wifi::Job::Match;
     const bool sending = busy && online_command_.op == MatchOp::Event;
     const bool writable = online_writable();
     const char *status = nullptr;
     if (online_locked_) status = "Touch locked";
     else if (online_lost_) status = pending ? "Control lost - action saved" : "Control lost";
+    else if (hold == MatchHold::Rejected) status = "Action rejected - request saved";
+    else if (hold == MatchHold::Conflict) status = "Match changed - request saved";
+    else if (hold == MatchHold::Denied) status = "Access denied - request saved";
+    else if (hold == MatchHold::Pairing) status = "Pairing unavailable - request saved";
     else if (busy) status = sending ? "Waiting for Dash14" : "Contacting Dash14";
     else if (!online_has_result_) status = "Waiting for Wi-Fi";
     else if (state == MatchStatus::NoPairing) status = "Pair in Settings > Dash14";
@@ -200,10 +214,18 @@ void View::draw_online()
     else status = "No match. Plan one in Telegram.";
     text(status, 58, mint);
     if (online_confirm_ && !online_locked_) {
-        label(root, online_confirmation_.op == MatchOp::Release ? "Return control to Telegram?" :
-              caption(online_confirmation_.event), white, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 165);
+        const auto operation = online_confirmation_.op;
+        const bool discard = operation == MatchOp::DiscardHeld;
+        const char *title = discard ? "Clear saved request?" : operation == MatchOp::Release ?
+                            "Return control to Telegram?" : caption(online_confirmation_.event);
+        label(root, title, white, &lv_font_montserrat_24, LV_ALIGN_TOP_MID, 0, 165);
+        if (discard) {
+            text(online_result_.pending_action, 215, mint);
+            text("Check the score in Telegram first.", 254, muted);
+        }
         button(cancel_button, "Cancel", slate, !scanning_);
-        button(confirm_button, "Confirm", amber, writable);
+        button(confirm_button, discard ? "Clear request" : "Confirm", amber,
+               discard ? !scanning_ && hold != MatchHold::None : writable);
         return;
     }
     if (game.id) {
@@ -241,7 +263,8 @@ void View::draw_online()
     if (online_locked_) return;
     if (pending && !busy) {
         text("One request saved", 302, amber);
-        button(primary, "Retry saved request", amber, network_);
+        if (hold != MatchHold::None) button(primary, "Review saved request", amber);
+        else button(primary, "Retry saved request", amber, network_ && !online_lost_);
     } else if (writable || sending) {
         if (game.allows(Event::Swap))
             button(swap, "Switch sides", slate, writable);

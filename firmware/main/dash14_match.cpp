@@ -225,6 +225,35 @@ bool build(MatchRequest &request, const Match &game, MatchCommand command)
     return true;
 }
 
+const char *describe(const MatchRequest &request)
+{
+    if (request.op == MatchOp::Claim) return "Take control";
+    if (request.op == MatchOp::Release) return "Release control";
+    if (request.op != MatchOp::Event) return "";
+    const auto body = parse(request.body, strlen(request.body));
+    const auto type = string(field(body.get(), "type"));
+    const bool guest = string(field(body.get(), "team")) == "guest";
+    if (type == event_name(Event::Add)) return guest ? "Away +1" : "Home +1";
+    if (type == event_name(Event::Remove)) return guest ? "Away -1" : "Home -1";
+    if (type == event_name(Event::Start)) return "Start match";
+    if (type == event_name(Event::FinishSet)) return "Finish set";
+    if (type == event_name(Event::NextSet)) return "Start next set";
+    if (type == event_name(Event::FinishMatch)) return "Finish match";
+    if (type == event_name(Event::Swap)) return "Switch sides";
+    return "Match action";
+}
+
+MatchHold hold_for(MatchStatus status)
+{
+    switch (status) {
+    case MatchStatus::Conflict: return MatchHold::Conflict;
+    case MatchStatus::Denied: return MatchHold::Denied;
+    case MatchStatus::Rejected: return MatchHold::Rejected;
+    case MatchStatus::NoPairing: return MatchHold::Pairing;
+    default: return MatchHold::None;
+    }
+}
+
 void apply(MatchResult &result, const Reply &reply)
 {
     result.status = reply.status;
@@ -246,11 +275,42 @@ void match_step(MatchResult &result, wifi::NvsStore &store, MatchCommand command
         result.status = MatchStatus::Storage;
         return;
     }
-    result.pending = request.op != MatchOp::Refresh;
+    if (request.op != MatchOp::Refresh && request.hold == MatchHold::None && result.pending)
+        request.hold = result.hold; // Keep a pause in RAM if the NVS update failed.
+    auto publish_request = [&] {
+        result.pending = request.op != MatchOp::Refresh;
+        result.hold = request.hold;
+        result.pending_action = describe(request);
+    };
+    auto pause = [&](MatchHold hold) {
+        request.hold = hold;
+        result.hold = hold;
+        return store.save_match(request);
+    };
+    auto clear = [&] {
+        if (!store.clear_match()) {
+            result.status = MatchStatus::Storage;
+            return false;
+        }
+        request = {};
+        publish_request();
+        return true;
+    };
+    publish_request();
+    if (command.op == MatchOp::DiscardHeld) {
+        if (result.hold == MatchHold::None || !clear()) return;
+        command.op = MatchOp::Refresh;
+    }
+    if (result.hold != MatchHold::None && command.op != MatchOp::Refresh) {
+        result.status = MatchStatus::Conflict;
+        return;
+    }
     PairSettings paired;
     Credentials credentials;
     if (!store.paired_settings(paired, &credentials.token)) {
         result.status = MatchStatus::NoPairing;
+        if (result.pending && result.hold == MatchHold::None && !pause(MatchHold::Pairing))
+            result.status = MatchStatus::Storage;
         return;
     }
     if (!connected) {
@@ -261,8 +321,16 @@ void match_step(MatchResult &result, wifi::NvsStore &store, MatchCommand command
     auto call = [&](const MatchRequest &outgoing) {
         return send(paired.origin, credentials.authorization, outgoing);
     };
-    if (command.op == MatchOp::Refresh) {
+    auto refresh = [&] {
         apply(result, call(refresh_request()));
+        if (!result.pending || result.hold != MatchHold::None) return;
+        auto hold = hold_for(result.status);
+        if (result.status == MatchStatus::Ready && request.op == MatchOp::Event &&
+            !same_session(request, result.game)) hold = MatchHold::Conflict;
+        if (hold != MatchHold::None && !pause(hold)) result.status = MatchStatus::Storage;
+    };
+    if (command.op == MatchOp::Refresh) {
+        refresh();
         return;
     }
     if (command.op == MatchOp::Heartbeat) {
@@ -291,9 +359,17 @@ void match_step(MatchResult &result, wifi::NvsStore &store, MatchCommand command
     }
     const bool retry = command.op == MatchOp::Retry;
     if (result.pending) {
-        if (!retry || memcmp(binding, request.pairing, sizeof(binding)) != 0) {
+        if (!retry) {
             result.status = MatchStatus::Conflict;
             return;
+        }
+        if (memcmp(binding, request.pairing, sizeof(binding)) != 0) {
+            result.status = pause(MatchHold::Pairing) ? MatchStatus::NoPairing : MatchStatus::Storage;
+            return;
+        }
+        if (request.op == MatchOp::Event) {
+            refresh();
+            if (result.status != MatchStatus::Ready || result.hold != MatchHold::None) return;
         }
     } else {
         if (retry || result.status != MatchStatus::Ready || !build(request, result.game, command)) {
@@ -305,40 +381,38 @@ void match_step(MatchResult &result, wifi::NvsStore &store, MatchCommand command
             result.status = MatchStatus::Storage;
             return;
         }
-        result.pending = true;
+        publish_request();
     }
 
+    const auto operation = request.op;
     auto reply = call(request);
     if (request.op == MatchOp::Release && reply.status == MatchStatus::Conflict) {
         auto current = call(refresh_request());
         if (current.status == MatchStatus::Ready && !same_session(request, current.game)) reply = current;
     }
-    const bool rejected = reply.status == MatchStatus::Rejected ||
-                         (request.op == MatchOp::Claim && reply.status == MatchStatus::Conflict);
-    if (reply.status != MatchStatus::Ready && !rejected) {
-        if (request.op == MatchOp::Event &&
-            (reply.status == MatchStatus::Conflict || reply.status == MatchStatus::Denied)) {
-            const auto current = call(refresh_request());
-            if (current.status == MatchStatus::Ready) apply(result, current);
-            else result.status = reply.status;
-            if (result.status == MatchStatus::Ready && same_session(request, result.game))
-                result.status = MatchStatus::Conflict;
-        } else result.status = reply.status;
+    const bool rejected_claim = operation == MatchOp::Claim &&
+        (reply.status == MatchStatus::Conflict || reply.status == MatchStatus::Rejected);
+    if (reply.status != MatchStatus::Ready && !rejected_claim) {
+        result.status = reply.status;
+        const auto hold = hold_for(reply.status);
+        if (hold != MatchHold::None) {
+            if (!pause(hold)) {
+                result.status = MatchStatus::Storage;
+                return;
+            }
+            if (operation == MatchOp::Event && hold != MatchHold::Pairing) refresh();
+        }
         return;
     }
-    if (!store.clear_match()) {
-        result.status = MatchStatus::Storage;
-        return;
-    }
-    result.pending = false;
-    result.released = request.op == MatchOp::Release && reply.status == MatchStatus::Ready;
+    if (!clear()) return;
+    result.released = operation == MatchOp::Release && reply.status == MatchStatus::Ready;
     if (reply.status == MatchStatus::Ready) apply(result, reply);
-    if (rejected || (retry && request.op != MatchOp::Release)) {
-        const bool finished = !rejected && result.game.phase == Phase::Finished;
+    if (rejected_claim || (retry && operation != MatchOp::Release)) {
+        const bool finished = !rejected_claim && result.game.phase == Phase::Finished;
         auto current = call(refresh_request());
         if (finished && current.status == MatchStatus::Ready && !current.game.id) return;
         apply(result, current);
-        if (rejected && result.status == MatchStatus::Ready) result.status = reply.status;
+        if (rejected_claim && result.status == MatchStatus::Ready) result.status = reply.status;
     }
 }
 }

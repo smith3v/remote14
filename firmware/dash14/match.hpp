@@ -6,8 +6,9 @@ namespace remote14::dash14 {
 enum class Phase { Planned, Playing, BetweenSets, Finished, Unknown };
 enum class Controller { Telegram, Remote, None };
 enum class Event : uint8_t { Add, Remove, Start, FinishSet, NextSet, FinishMatch, Swap };
-enum class MatchOp : uint8_t { Refresh, Claim, Heartbeat, Event, Release, Retry };
+enum class MatchOp : uint8_t { Refresh, Claim, Heartbeat, Event, Release, Retry, DiscardHeld };
 enum class MatchStatus { Idle, Ready, NoPairing, NoNetwork, Retry, Denied, Conflict, Rejected, Storage };
+enum class MatchHold : uint8_t { None, Conflict, Denied, Rejected, Pairing };
 
 constexpr const char *event_name(Event event)
 {
@@ -50,15 +51,18 @@ struct MatchCommand {
 // One encrypted NVS record. The original URL suffix and JSON survive a reboot.
 struct MatchRequest {
     uint64_t game_id = 0;
-    uint8_t version = 1;
+    uint8_t version = 2;
     MatchOp op = MatchOp::Refresh;
     char path[48]{}, body[384]{};
     uint8_t pairing[32]{};
+    MatchHold hold = MatchHold::None;
 };
 
 struct MatchResult {
     MatchStatus status = MatchStatus::Idle;
     bool pending = false, released = false;
+    MatchHold hold = MatchHold::None;
+    const char *pending_action = "";
     Match game{};
 };
 }

@@ -309,6 +309,16 @@ Status pair_step(Job job)
 {
     const auto now = uint32_t(esp_timer_get_time() / 1000);
     using dash14::PairStatus;
+    if (job == Job::PairBegin || job == Job::PairComplete || job == Job::PairUnpair) {
+        dash14::MatchRequest pending;
+        if (!results.storage || !store.load_match(pending) || pending.op != dash14::MatchOp::Refresh) {
+            pairing.cancel();
+            results.pair_code[0] = 0;
+            results.pairing = PairStatus::StorageFailed;
+            results.device_access.status = dash14::DeviceStatus::StorageFailed;
+            return Status::None;
+        }
+    }
     if (job == Job::PairDeviceInfo || job == Job::PairUnpair) {
         pairing.cancel();
         device_step(job == Job::PairUnpair);

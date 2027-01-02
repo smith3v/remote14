@@ -41,7 +41,10 @@ GET after recovering a receipt, because an old receipt can survive handover.
 
 **Power loss.** Reopen Online to preview the current match and retry a
 saved request. The record is bound to the original pairing and contains the
-original request. A future journal will retain the confirmed baseline
+original request. Dash14 conflicts, rejected actions and lost control pause
+the saved request across restarts. Check the match in Telegram before
+explicitly clearing a paused request from Online. Resolve the saved request
+before changing the pairing. A future journal will retain the confirmed baseline
 across a restart and support ordered replay of multiple queued actions.
 
 **BLE loss.** Remote14 continues. The board keeps its last score, marks it

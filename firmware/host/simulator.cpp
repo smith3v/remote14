@@ -570,6 +570,19 @@ void scan_scenario()
     std::strcpy(results.device_access.id, "42");
     require(pairing_device.poll_scan() && count_labels(root, "Pairing saved") &&
             count_labels(root, "/unpair 42"), "Missing bot unpair command");
+    results.match.pending = true;
+    pair_touch(50, 425);
+    require(pairing_device.poll_scan(), "Did not return to settings");
+    pair_touch(100, 250);
+    require(pairing_device.poll_scan(), "Did not reload pairing settings");
+    require(count_labels(root, "Resolve the saved request in Online") &&
+            !count_labels(root, "Pair again") && !count_labels(root, "Unpair device"),
+            "Pairing settings allow replacing the credentials for a pending request");
+    results.match.pending = false;
+    pair_touch(50, 425);
+    require(pairing_device.poll_scan(), "Did not return from guarded pairing settings");
+    pair_touch(100, 250);
+    require(pairing_device.poll_scan(), "Did not reload pairing settings for unpair");
     const unsigned before_unpair = starts;
     pair_touch(350, 350);
     require(count_labels(root, "Remove this pairing?") && starts == before_unpair,
@@ -720,6 +733,29 @@ void online_scenario()
     tap(360, 180);
     require(count_labels(root, "Control lost") && sends == after_loss,
             "The former controller can still send actions after takeover");
+    tap(50, 420);
+    tap(100, 300);
+    result.pending = true;
+    result.hold = MatchHold::Rejected;
+    result.pending_action = "Home +1";
+    reply();
+    lv_tick_inc(60000);
+    device.poll_scan();
+    require(request.op == MatchOp::Refresh && count_labels(root, "Review saved request") &&
+            !count_labels(root, "Retry saved request"), "Reopening Online replayed a held request");
+    tap(365, 425);
+    require(count_labels(root, "Home +1") && count_labels(root, "Clear request"),
+            "The saved action must be visible before clearing");
+    tap(100, 340);
+    require(request.op == MatchOp::Refresh && count_labels(root, "Review saved request"),
+            "Cancel cleared the saved request");
+    tap(365, 425);
+    tap(365, 335);
+    require(request.op == MatchOp::DiscardHeld, "Clearing a reviewed request needs confirmation");
+    result.pending = false;
+    result.hold = MatchHold::None;
+    reply();
+    require(count_labels(root, "Take control"), "A reconciled request still blocks a new claim");
     tap(50, 420);
     tap(120, 170);
     require(device.snapshot().page == Page::Counter && device.snapshot().home == 0,

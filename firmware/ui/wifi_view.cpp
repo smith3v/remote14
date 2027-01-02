@@ -390,6 +390,7 @@ bool View::pair_tap(int x, int y)
         return true;
     }
     const bool paired = results_ && results_->paired.origin[0];
+    if (screen_ == Screen::PairMenu && results_ && results_->match.pending) return false;
     if (screen_ == Screen::PairMenu && paired && hit(unpair_device)) {
         screen_ = Screen::UnpairConfirm;
     } else if (screen_ == Screen::UnpairConfirm && paired && hit(remember)) {
@@ -539,14 +540,18 @@ void View::draw_scan()
                     text("In the bot, send /devices", 222, muted);
                     text("Then send /unpair ID", 257, muted);
                 }
-                button(pair_again, "Pair again");
-                button(unpair_device, state == DeviceStatus::Revoked ? "Clear pairing" : "Unpair device", amber);
+                if (results_->match.pending) text("Resolve the saved request in Online", 345, amber);
+                else {
+                    button(pair_again, "Pair again");
+                    button(unpair_device, state == DeviceStatus::Revoked ? "Clear pairing" : "Unpair device", amber);
+                }
             } else {
                 const bool unpaired = state == DeviceStatus::Unpaired || state == DeviceStatus::Revoked ||
                                       state == DeviceStatus::NoticeFailed;
                 text(unpaired ? "Device unpaired" : "Pair with a Dash14 server", 130);
                 if (state == DeviceStatus::NoticeFailed) text("Telegram notice failed", 174, amber);
                 if (!results_ || !results_->storage) text("Secure storage unavailable", 315, amber);
+                else if (results_->match.pending) text("Resolve the saved request in Online", 345, amber);
                 else button(action, "Set up pairing", mint);
             }
         } else if (screen_ == Screen::UnpairConfirm) {

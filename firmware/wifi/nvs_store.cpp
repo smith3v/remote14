@@ -1,5 +1,6 @@
 #include "nvs_store.hpp"
 #include "profile_record.hpp"
+#include <cstddef>
 #include <cstring>
 #include "mbedtls/platform_util.h"
 
@@ -76,7 +77,16 @@ bool NvsStore::load_match(dash14::MatchRequest &request)
         request = {};
         return true;
     }
-    return error == ESP_OK && size == sizeof(request) && request.version == 1 && request.game_id &&
+    // Version 1 ended at pairing. Its alignment padding now contains hold.
+    constexpr auto hold_offset = offsetof(dash14::MatchRequest, hold);
+    constexpr auto alignment = alignof(dash14::MatchRequest);
+    static_assert(sizeof(request) == (hold_offset + alignment - 1) / alignment * alignment);
+    if (error == ESP_OK && size == sizeof(request) && request.version == 1) {
+        request.version = 2;
+        request.hold = dash14::MatchHold::None;
+    }
+    return error == ESP_OK && size == sizeof(request) && request.version == 2 && request.game_id &&
+           request.hold <= dash14::MatchHold::Pairing &&
            (request.op == dash14::MatchOp::Claim || request.op == dash14::MatchOp::Event ||
             request.op == dash14::MatchOp::Release) &&
            request.path[0] == '/' && !request.path[sizeof(request.path) - 1] &&
