@@ -68,6 +68,33 @@ bool NvsStore::clear_pairing()
     return (result == ESP_OK || result == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle_) == ESP_OK;
 }
 
+bool NvsStore::load_match(dash14::MatchRequest &request)
+{
+    size_t size = sizeof(request);
+    const auto error = nvs_get_blob(handle_, "match_request", &request, &size);
+    if (error == ESP_ERR_NVS_NOT_FOUND) {
+        request = {};
+        return true;
+    }
+    return error == ESP_OK && size == sizeof(request) && request.version == 1 && request.game_id &&
+           (request.op == dash14::MatchOp::Claim || request.op == dash14::MatchOp::Event ||
+            request.op == dash14::MatchOp::Release) &&
+           request.path[0] == '/' && !request.path[sizeof(request.path) - 1] &&
+           request.body[0] == '{' && !request.body[sizeof(request.body) - 1];
+}
+
+bool NvsStore::save_match(const dash14::MatchRequest &request)
+{
+    return nvs_set_blob(handle_, "match_request", &request, sizeof(request)) == ESP_OK &&
+           nvs_commit(handle_) == ESP_OK;
+}
+
+bool NvsStore::clear_match()
+{
+    const auto error = nvs_erase_key(handle_, "match_request");
+    return (error == ESP_OK || error == ESP_ERR_NVS_NOT_FOUND) && nvs_commit(handle_) == ESP_OK;
+}
+
 bool NvsStore::seeded(bool &done)
 {
     uint8_t value = 0;

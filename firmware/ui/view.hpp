@@ -46,6 +46,12 @@ public:
 private:
     void draw();
     void draw_scan();
+    void draw_online();
+    bool online_tap(int x, int y);
+    void submit_online(dash14::MatchCommand);
+    void accept_online();
+    void poll_online();
+    bool online_writable() const;
     bool scan_tap(int x, int y);
     void submit(wifi::Job job);
     void open_networks();
@@ -59,6 +65,11 @@ private:
     bool edit_text(int x, int y, char *buffer, unsigned limit, unsigned minimum = 0);
 
     enum class Screen { Settings, Nearby, Saved, Ssid, Security, Password, Profile, Edit, Forget, Result, PairMenu, PairServer, PairOrigin, PairName, PairConfirm, PairResult, UnpairConfirm };
+    bool online_ = false, online_due_ = false, online_locked_ = false, online_lost_ = false;
+    bool online_confirm_ = false, online_has_result_ = false;
+    uint32_t online_at_ = 0;
+    dash14::MatchCommand online_command_{}, online_confirmation_{};
+    dash14::MatchResult online_result_{};
     Screen screen_ = Screen::Nearby;
     unsigned selected_ = 0, layout_ = 0, length_ = 0;
     wifi::Selection selection_{};
@@ -88,8 +99,9 @@ private:
         Input input;
         const char *name;
         bool settings;
+        bool online;
     };
-    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false);
+    void bind(Rect bounds, lv_obj_t *object, Input input, const char *name, bool settings = false, bool online = false);
     void control(Rect bounds, const char *text, Action action, unsigned color);
 #if defined(ESP_PLATFORM) && !defined(REMOTE14_DEVICE_SCAN)
     std::array<Target, 8> targets_{};

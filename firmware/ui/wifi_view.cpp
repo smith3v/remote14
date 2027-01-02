@@ -130,7 +130,7 @@ bool View::poll_scan()
             const bool connected = scanner_->connected();
             if (network_ != connected) {
                 network(connected);
-                if (scan_open_ && (screen_ == Screen::Saved || screen_ == Screen::Result)) draw();
+                if (online_ || (scan_open_ && (screen_ == Screen::Saved || screen_ == Screen::Result))) draw();
             }
         }
         // Never replace a form, a scan or a pending touch with a background retry.
@@ -150,14 +150,21 @@ bool View::poll_scan()
             offset_ = 0;
             draw();
         }
+        if (online_ && !scanning_) poll_online();
         return false;
     }
-    if (scan_open_ && pressed_) return false;
+    if ((scan_open_ || online_) && pressed_) return false;
     results_ = scanner_->poll();
     if (!results_) return false;
     scanning_ = false;
     network_ = scanner_->connected();
     const auto status = results_->status;
+    const bool loaded_pending = job_ == Job::Load && results_->match.pending;
+    if (job_ == Job::Match) {
+        accept_online();
+        if (online_) draw();
+        return true;
+    }
     if (wifi::pairing_job(job_)) {
         if (scan_open_) draw();
         else network(network_);
@@ -190,7 +197,7 @@ bool View::poll_scan()
             auto_active_ = false;
         }
     }
-    if (scan_open_) draw();
+    if (scan_open_ || online_ || loaded_pending || job_ == Job::Load) draw();
     else network(network_);
     return true;
 }

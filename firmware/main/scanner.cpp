@@ -2,6 +2,7 @@
 #include "auto_join.hpp"
 #include "service_probe.hpp"
 #include "dash14_pairing.hpp"
+#include "dash14_match.hpp"
 #include "esp_timer.h"
 #include "station.hpp"
 #include "nvs_store.hpp"
@@ -296,7 +297,10 @@ void device_step(bool unpair)
     const auto status = results.device_access.status;
     if (unpair && (status == DeviceStatus::Revoked || status == DeviceStatus::Unpaired ||
                    status == DeviceStatus::NoticeFailed)) {
-        if (store.clear_pairing()) results.paired = {};
+        if (store.clear_pairing()) {
+            results.paired = {};
+            results.match.game = {};
+        }
         else results.device_access.status = DeviceStatus::StorageFailed;
     }
 }
@@ -329,6 +333,7 @@ Status pair_step(Job job)
     if (!code.empty()) memcpy(results.pair_code, code.data(), code.size());
     if (results.pairing == PairStatus::Paired) {
         results.device_access = {};
+        results.match.game = {};
         store.paired_settings(results.paired);
     }
     return Status::None;
@@ -341,10 +346,21 @@ Status execute()
     results.storage = storage;
     results.attempted = temporary;
     if (job == Job::Load) {
-        if (storage) store.paired_settings(results.paired);
+        if (storage) {
+            store.paired_settings(results.paired);
+            dash14::MatchRequest pending;
+            results.match.pending = !store.load_match(pending) || pending.op != dash14::MatchOp::Refresh;
+        }
         return Status::None;
     }
     if (pairing_job(job)) return pair_step(job);
+    if (job == Job::Match) {
+        dash14::match_step(results.match, store, request.selection.match, storage, connected());
+        ESP_LOGI(tag, "match operation=%u status=%u pending=%u",
+                 unsigned(request.selection.match.op), unsigned(results.match.status),
+                 unsigned(results.match.pending));
+        return Status::None;
+    }
     if (job != Job::Update && job != Job::Forget) {
         static const bool available = setup();
         if (!available) {

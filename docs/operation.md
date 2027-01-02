@@ -36,21 +36,24 @@ Undo. Confirming reset or exit clears it.
 
 ### Online match
 
-Keep **ONLINE** visible during outages. Show **Disconnected**, **Reconnecting**
-or **Syncing** separately, along with the number of pending actions.
+Keep **ONLINE** and the last confirmed score visible during outages. Report
+network status and any saved request separately. Dash14 owns the match
+rules. Online controls and scores follow its latest confirmed response.
 
 1. Plan the match in Telegram. Select Online, connect to the configured
    Dash14 instance and preview the current teams, set and score. If no match exists,
    direct the operator to the bot. Pairing alone grants no control.
 2. Choose **Take control**. Enable scoring only after the server confirms the
    claim and supplies a baseline. Show the device name in Telegram.
-3. Follow Dash14's current match phases. Start a planned game, add or correct
-   a point, confirm a set finish when eligible, start the next set, and
-   confirm match finish. Confirm side changes. Preserve logical team identity
-   across display swaps. Map Away to Dash14's guest team at the API boundary.
-4. To return to Telegram, drain pending events and release control. Wait for
-   confirmation. If the device is unavailable, the owner can explicitly
-   disconnect it from the bot. See [handover](synchronization.md#handover).
+3. Follow the actions supplied by Dash14 for the current phase. Confirm
+   starting a match or set, finishing a set or match, and switching sides.
+   Map Away to Dash14's guest team regardless of its position on screen.
+4. The tapped control shows a spinner while the request is in flight.
+   Dash14's receipt updates the score and available controls. An interrupted
+   request can be retried from Online after reconnecting or restarting.
+5. Choose **Release** to return control to Telegram when there is no
+   outstanding request. If the device is unavailable, the owner can
+   explicitly disconnect it from the bot. See [handover](synchronization.md#handover).
 
 ### Display and controls to prototype
 
@@ -63,7 +66,7 @@ current even while the stream is behind.
 | --- | --- |
 | Tap a team's score | Add one point to that team |
 | Tap a team's −1 button | Subtract one point from that team |
-| User button (KEY) | Undo the latest Offline score change or the last eligible point in a Dash14 set |
+| User button (KEY) | Undo the latest Offline score change |
 | Swipe in any direction | Cancel the tap without triggering an action |
 | Short power press | Lock or unlock touch input, subject to hardware testing |
 
@@ -72,8 +75,7 @@ release. Leaving the control or moving more than 24 pixels from the
 starting point on either axis cancels the tap permanently for that contact.
 Locked controls and score changes blocked by the 0–99 limits stay inactive.
 
-Represent undo as a correction. Never erase a confirmed event. Disable undo
-when the target is ambiguous. Verify button behavior, accidental touches,
+Use the team’s −1 control to correct an Online score when Dash14 allows it. Verify button behavior, accidental touches,
 screen dimming and readability in a gym before finalizing gestures.
 
 ## Firmware boundaries

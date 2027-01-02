@@ -41,18 +41,25 @@ bool media_type(const char *value, std::string_view type)
            (value[type.size()] == '\0' || value[type.size()] == ';');
 }
 
+struct Capture {
+    HttpResult &response;
+    char *buffer;
+    std::size_t capacity;
+};
+
 esp_err_t on_event(esp_http_client_event_t *event)
 {
-    auto &response = *static_cast<HttpResponse *>(event->user_data);
+    const auto &capture = *static_cast<Capture *>(event->user_data);
+    auto &response = capture.response;
     if (event->event_id == HTTP_EVENT_ON_HEADER &&
         strcasecmp(event->header_key, "Content-Type") == 0) {
         response.json = media_type(event->header_value, "application/json");
     }
     if (event->event_id == HTTP_EVENT_ON_DATA && event->data_len > 0) {
         const auto size = size_t(event->data_len);
-        if (size > sizeof(response.body) - response.size) response.overflow = true;
+        if (size > capture.capacity - 1 - response.size) response.overflow = true;
         else if (!response.overflow) {
-            memcpy(response.body + response.size, event->data, size);
+            memcpy(capture.buffer + response.size, event->data, size);
             response.size += size;
         }
     }
@@ -65,9 +72,11 @@ HttpResponse::~HttpResponse()
     mbedtls_platform_zeroize(body, sizeof(body));
 }
 
-HttpResponse request_https(const char *url, const char *json, const char *authorization)
+HttpResult request_https_into(const char *url, const char *json, const char *authorization,
+                              char *buffer, std::size_t capacity)
 {
-    HttpResponse response;
+    HttpResult response;
+    Capture capture{response, buffer, capacity};
     if (strncmp(url, "https://", 8) != 0) return response;
     if (!sync_clock()) {
         response.clock_error = true;
@@ -81,7 +90,7 @@ HttpResponse request_https(const char *url, const char *json, const char *author
     config.disable_auto_redirect = true;
     config.max_authorization_retries = -1;
     config.event_handler = on_event;
-    config.user_data = &response;
+    config.user_data = &capture;
     auto client = esp_http_client_init(&config);
     if (!client) return response;
     if (authorization && esp_http_client_set_header(client, "Authorization", authorization) != ESP_OK) {
@@ -111,6 +120,15 @@ HttpResponse request_https(const char *url, const char *json, const char *author
         response.status = 0;
         response.size = 0;
     }
+    buffer[response.size] = '\0';
+    return response;
+}
+
+HttpResponse request_https(const char *url, const char *json, const char *authorization)
+{
+    HttpResponse response;
+    static_cast<HttpResult &>(response) = request_https_into(url, json, authorization,
+                                                            response.body, sizeof(response.body));
     return response;
 }
 }
