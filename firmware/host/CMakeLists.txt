@@ -1,4 +1,4 @@
-cmake_minimum_required(VERSION 3.16)
+cmake_minimum_required(VERSION 3.18)
 project(remote14_host LANGUAGES C CXX)
 enable_testing()
 
@@ -73,14 +73,14 @@ include(FetchContent)
 if(POLICY CMP0135)
     cmake_policy(SET CMP0135 NEW)
 endif()
-set(ENABLE_CJSON_TEST OFF CACHE BOOL "")
-set(ENABLE_CJSON_INSTALL OFF CACHE BOOL "")
 FetchContent_Declare(remote14_cjson
     URL https://codeload.github.com/DaveGamble/cJSON/tar.gz/refs/tags/v1.7.18
-    URL_HASH SHA256=3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5)
+    URL_HASH SHA256=3aa806844a03442c00769b83e99970be70fbef03735ff898f4811dd03b9f5ee5
+    SOURCE_SUBDIR unused)
 FetchContent_MakeAvailable(remote14_cjson)
+add_library(match_cjson STATIC "${remote14_cjson_SOURCE_DIR}/cJSON.c")
 add_executable(match_test ../tests/match_test.cpp ../dash14/match_client.cpp)
 target_compile_features(match_test PRIVATE cxx_std_17)
 target_include_directories(match_test PRIVATE ../dash14 "${remote14_cjson_SOURCE_DIR}")
-target_link_libraries(match_test PRIVATE cjson)
+target_link_libraries(match_test PRIVATE match_cjson)
 add_test(NAME match_test COMMAND match_test)
